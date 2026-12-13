@@ -51,3 +51,5 @@ The live tests/report use a temporary `tradecraft_test_<random>` schema and drop
 - Seeded directory profiles are sample data; the category catalog, home suggestions and GitHub fallbacks remain bundled separately. Ratings and completed counts come from stored sessions/reviews.
 - Static hosting alone cannot run the database workflow. Deploy the API with same-origin routing for `/api` and a MySQL server. Remove the shared demo account, enforce HTTPS with Secure cookies, and add abuse controls and backups before public deployment.
 - The older [viva guide](FLOW_OF_CONTROL.md), [implementation decisions](DECISIONS.md) and [PE syllabus mapping](PROJECT_TOPICS.md) describe the original front-end version in places. Use this README and the DBMS report for current data flows.
+
+- `db/003-syllabus-queries.sql`: demo queries (HAVING, joins, set operations, DCL, savepoints). Run manually after the app has created the schema.
