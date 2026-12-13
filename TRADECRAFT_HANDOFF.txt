@@ -1,0 +1,134 @@
+TRADECRAFT — PROJECT HANDOFF FOR CODEX
+====================================
+
+CURRENT SITUATION
+-----------------
+GitHub: https://github.com/rishabh01-hyp/Trade-Craft.git (main)
+A fresh clone on the second laptop solved the stale USB checkout problem.
+Use the fresh clone, not the old USB checkout. The immediate issue is that
+MySQL/data are on the original laptop and the fresh clone has no .env.
+Cloning transfers versioned source, not .env, installed dependencies, or the
+MySQL database. The project runs its npm commands from the inner tradecraft/
+folder (the one with package.json), not the outer repository root.
+
+WHAT THE PROJECT DOES
+---------------------
+TradeCraft is a campus peer-to-peer skill exchange and a React/DBMS course
+project. Students register and sign in, browse students and skills, list
+skills they teach or want to learn, request/manage sessions, and leave one
+review per completed session. Confirmation/completion are demo actions, not
+real invitations. Booking times are shown in India time; slot conflicts
+check matching start times, not session overlap. Community includes a GitHub
+repository feed with bundled fallback data.
+
+STACK AND SOURCE MAP
+--------------------
+- React 19, React Router, Vite, ESLint; Node.js 24+.
+- Node HTTP API and mysql2; MySQL Server 8.0 (InnoDB, tested on 8.0.46).
+- npm run dev runs API and Vite together. Vite proxies /api to
+  http://127.0.0.1:4174; the browser normally opens http://localhost:5173.
+- tradecraft/src/App.jsx: routes; src/Pages/: screens; src/components/:
+  shared UI and workspace context; src/services/dbApi.js: client API calls.
+- tradecraft/server/start.mjs: API entry point and maintenance mode.
+- tradecraft/server/api.mjs: JSON endpoints, registration, scrypt password
+  hashes, session cookies, and owner-scoped workspace mutations.
+- tradecraft/server/database.mjs: MySQL pool, migration/seed logic, queries,
+  transactions. Tables include students, accounts, login sessions, skills,
+  bookings, reviews, audit records and inactivity flags.
+- tradecraft/db/001-schema.sql: schema, relations, constraints and indexes.
+  tradecraft/db/002-workflows.sql: routines, functions, triggers and view
+  for registration, skills, bookings, reviews, audits and maintenance.
+- MySQL is the source of truth for accounts, skills, bookings and reviews.
+  Browser storage holds campus preference; legacy browser/PGlite data is
+  not imported. Some discovery/catalog and community fallback data is bundled.
+- Read tradecraft/README.md first. The root README and older guides describe
+  an earlier browser-only version in places. Verify against current code.
+
+SET UP THE SECOND LAPTOP (WINDOWS/POWERSHELL)
+-------------------------------------------
+1. Install Git, Node.js 24+ and MySQL Server 8.0. Workbench is optional and
+   is not the database server. Ensure the MySQL Windows service is running.
+2. Open the fresh checkout's inner tradecraft/ folder. Check package.json
+   and .env.example are there. Run:
+
+     Copy-Item .env.example .env
+     notepad .env
+
+   Do this only if .env is missing; preserve an existing working file.
+   Ensure it is named .env, not .env.txt. Set these server-side variables:
+
+     TRADECRAFT_MYSQL_HOST=127.0.0.1
+     TRADECRAFT_MYSQL_PORT=3306
+     TRADECRAFT_MYSQL_DATABASE=tradecraft
+     TRADECRAFT_MYSQL_USER=tradecraft
+     TRADECRAFT_MYSQL_PASSWORD=<password chosen on the second laptop>
+
+   The template's root/password values are not a setup to reuse. Use a
+   dedicated application user. Never put credentials in VITE_* variables
+   (they are client-visible), Git, or this handoff. VITE_GITHUB_TIMEOUT_MS
+   is optional public config.
+3. Decide whether to keep existing data (see next section). If you only need
+   a clean demo, connect as a MySQL administrator and run the following in
+   Workbench's SQL editor or the MySQL client, not directly in PowerShell:
+
+     CREATE DATABASE tradecraft CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_as_cs;
+     CREATE USER 'tradecraft'@'127.0.0.1' IDENTIFIED BY 'replace_with_your_password';
+     GRANT ALL PRIVILEGES ON tradecraft.* TO 'tradecraft'@'127.0.0.1';
+
+   Use the same password in .env. Startup installs database objects and
+   seeds the empty schema. If MySQL rejects function/trigger creation with
+   error 1419, see tradecraft/README.md for the local admin setup.
+4. From the inner tradecraft/ folder run:
+
+     npm ci
+     npm run dev
+
+   If PowerShell blocks npm.ps1, use npm.cmd instead. Open the URL Vite
+   prints. For a fresh demo account and walkthrough, see tradecraft/README.md.
+
+KEEP EXISTING MYSQL DATA (OPTIONAL)
+----------------------------------
+For a fresh demo, skip this section. For your existing accounts, skills,
+bookings and reviews, export from the ORIGINAL laptop. Assuming the database
+is named tradecraft and the client tools are on PATH, run as an administrator:
+
+  mysqldump -u YOUR_MYSQL_ADMIN -p --single-transaction --routines --triggers --databases tradecraft --result-file=tradecraft-backup.sql
+
+Move the backup privately (it contains account data). On the new laptop,
+import it as a MySQL admin before starting the app, e.g. Workbench > Data
+Import > Import from Self-Contained File. Import into a clean destination;
+back up any existing data before replacing it. Create/grant the destination
+application account as above; the dump contains the schema, not MySQL user
+accounts. If a restored view or routine reports a missing DEFINER, have the
+admin check the source definer accounts and restore the objects with an
+appropriate existing definer. Do not commit or upload the dump or .env.
+
+DEVELOPMENT AND CHECKS
+----------------------
+- npm test: unit and UI tests; no running server needed.
+- npm run lint; npm run build: ESLint and production frontend build.
+- npm run test:db: real MySQL integration tests. Tests use a temporary
+  tradecraft_test_* schema and drop it afterwards. Use a disposable MySQL
+  test instance with suitable privileges. Optional test credentials are in
+  .env.example. Do not broaden the app user's normal grants just for tests.
+- npm run check: lint, tests (including DB), build and runtime audit.
+- npm run db:maintenance: expires overdue pending bookings and flags inactive
+  users. npm run db:report -- path/to/report.docx: generates the DBMS report.
+- .github/workflows/tradecraft.yml: CI workflow.
+- Static frontend hosting alone cannot serve the MySQL-backed app. A deployed
+  version needs the Node API and MySQL, with same-origin routing for /api.
+
+TROUBLESHOOTING AND NEXT STEPS FOR CODEX
+---------------------------------------
+- Verify the terminal points to the fresh checkout and inner app folder.
+- If .env is missing, create it from .env.example; don't print its secrets.
+- Check [api] output first: connection refused usually means MySQL is not
+  running or host/port is wrong; access denied points to credentials or the
+  MySQL user/host grant; unknown database means it wasn't created/imported.
+- Once running, open the Vite page and try sign-in, browse students, request
+  a future session, confirm/complete it, and submit a review. Reload to
+  check persistence. GET http://127.0.0.1:4174/api/session returning JSON
+  null while logged out is normal.
+- For future code updates, use git status -sb then git pull --ff-only from
+  the clean checkout. Stop and inspect errors rather than resetting or
+  deleting local files. Git updates don't synchronize MySQL data.
