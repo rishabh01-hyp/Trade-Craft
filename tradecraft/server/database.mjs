@@ -23,7 +23,7 @@ export function databaseConfig(env = process.env) {
     user: env.TRADECRAFT_MYSQL_USER || 'tradecraft',
     password: env.TRADECRAFT_MYSQL_PASSWORD || '',
     database: env.TRADECRAFT_MYSQL_DATABASE || 'tradecraft',
-    charset: 'utf8mb4_0900_as_cs', dateStrings: true,
+    charset: 'utf8mb4_0900_as_cs', dateStrings: true, multipleStatements: true, multipleStatements: true,
   }
 }
 
