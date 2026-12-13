@@ -1,0 +1,35 @@
+.github-lookup {
+  align-items: start;
+}
+
+.github-lookup > button {
+  margin-top: 1.55rem;
+}
+
+.github-profile {
+  margin-bottom: 1.5rem;
+  overflow-wrap: anywhere;
+}
+
+.github-scroll-option {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  margin: .75rem 0;
+}
+
+.github-repos {
+  list-style: none;
+  padding: 0;
+  overflow-wrap: anywhere;
+}
+
+.github-scroll-sentinel {
+  height: 1px;
+}
+
+@media (max-width: 480px) {
+  .github-lookup > button {
+    margin-top: 0;
+  }
+}

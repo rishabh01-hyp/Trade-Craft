@@ -5,13 +5,13 @@ import { useToast } from '../components/toastContext'
 import Loading from '../components/Loading'
 import ErrorState from '../components/ErrorState'
 import { githubFallbackRepos } from '../data/mockData'
+import { githubRequest } from '../services/github'
+import { Link } from 'react-router-dom'
 
 // Real third-party REST API: GitHub's repository search endpoint.
 // Public endpoints allow unauthenticated requests, so this works
 // straight from the browser. We wrap it so the UI can show loading,
 // error + retry and a curated offline fallback.
-const GITHUB_API = 'https://api.github.com/search/repositories'
-
 const topics = [
   { id: 'react', label: 'React', query: 'react' },
   { id: 'javascript', label: 'JavaScript', query: 'javascript' },
@@ -20,13 +20,9 @@ const topics = [
   { id: 'uiux', label: 'UI/UX', query: 'design-system' },
 ]
 
-async function fetchTrendingRepos(topicQuery) {
-  const url = `${GITHUB_API}?q=${encodeURIComponent(topicQuery)}&sort=stars&order=desc&per_page=6`
-  const response = await fetch(url)
-  if (!response.ok) {
-    throw new Error(`GitHub API responded with ${response.status}`)
-  }
-  const payload = await response.json()
+async function fetchTrendingRepos(topicQuery, signal) {
+  const query = new URLSearchParams({ q: topicQuery, sort: 'stars', order: 'desc', per_page: '6' })
+  const { data: payload } = await githubRequest(`/search/repositories?${query}`, signal)
   if (!payload.items || payload.items.length === 0) {
     throw new Error('No repositories returned by the API.')
   }
@@ -73,7 +69,7 @@ export default function Community() {
   const topic = topics.find((item) => item.id === activeTopic) || topics[0]
 
   const { data: repos, loading, error, retry } = useFetchData(
-    () => fetchTrendingRepos(topic.query),
+    (signal) => fetchTrendingRepos(topic.query, signal),
     [topic.id]
   )
 
@@ -103,7 +99,8 @@ export default function Community() {
           >
             GitHub Search API
           </a>
-          . Pick a topic to explore what the community is building.
+          . Pick a topic to explore what the community is building, or try the{' '}
+          <Link className="external-link" to="/github-profiles">GitHub profile viewer</Link>.
         </p>
       </div>
 

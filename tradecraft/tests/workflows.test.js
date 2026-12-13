@@ -2,7 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { emptyBookings, moveBooking, validateSession } from '../src/services/bookings.js'
 import { readStored, writeStored } from '../src/services/storage.js'
-import { api } from '../src/services/api.js'
+import { filterStudents } from '../src/services/api.js'
+import { students } from '../src/data/mockData.js'
 
 test('booking lifecycle keeps a session in exactly one group without mutating previous state', () => {
   const booking = { id: 'test', status: 'pending', date: '2099-10-26', time: '14:30' }
@@ -47,14 +48,14 @@ test('storage falls back on broken JSON or wrong shape and reports blocked write
   delete globalThis.localStorage
 })
 
-test('student directory filters before pagination and keeps rating order', async () => {
-  const first = await api.get('students', { params: { campus: 'Punjab', sort: 'teachingRating', order: 'desc', pageSize: 2 } })
+test('student directory filters before pagination and keeps rating order', () => {
+  const first = filterStudents(students, { campus: 'Punjab', sort: 'teachingRating', order: 'desc', pageSize: 2 })
   assert.equal(first.items.length, 2)
   assert.ok(first.items.every((student) => student.campus === 'Punjab'))
   assert.ok(first.items[0].teachingRating >= first.items[1].teachingRating)
-  const second = await api.get('students', { params: { campus: 'Punjab', sort: 'teachingRating', order: 'desc', page: 2, pageSize: 2 } })
+  const second = filterStudents(students, { campus: 'Punjab', sort: 'teachingRating', order: 'desc', page: 2, pageSize: 2 })
   assert.equal(first.total, second.total)
   assert.ok(second.items.every((student) => !first.items.some((other) => other.id === student.id)))
-  const none = await api.get('students', { params: { q: 'no-such-student-xyz' } })
+  const none = filterStudents(students, { q: 'no-such-student-xyz' })
   assert.deepEqual(none, { items: [], total: 0 })
 })

@@ -1,14 +1,12 @@
 export const emptyBookings = { upcoming: [], pending: [], completed: [] }
 
 export function today() {
-  const now = new Date()
-  const month = String(now.getMonth() + 1).padStart(2, '0')
-  const day = String(now.getDate()).padStart(2, '0')
-  return `${now.getFullYear()}-${month}-${day}`
+  const parts = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts()
+  return ['year', 'month', 'day'].map((type) => parts.find((part) => part.type === type).value).join('-')
 }
 
 export function validateSession(bookings, date, time, ignoredId) {
-  const scheduled = new Date(`${date}T${time}`)
+  const scheduled = new Date(`${date}T${time}+05:30`)
   if (!date || !time || Number.isNaN(scheduled.getTime()) || scheduled <= new Date()) {
     return 'Choose a date and time in the future.'
   }

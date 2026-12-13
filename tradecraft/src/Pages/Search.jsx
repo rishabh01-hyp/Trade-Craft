@@ -4,7 +4,7 @@ import SearchBar from '../components/SearchBar'
 import StudentCard from '../components/StudentCard'
 import Loading from '../components/Loading'
 import { useFetchData } from '../hooks/useFetchData'
-import { fetchSearchResults } from '../data/mockData'
+import { fetchSearchResults } from '../services/discovery'
 
 export default function Search({ campus }) {
   const [params] = useSearchParams()

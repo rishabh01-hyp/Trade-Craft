@@ -1,7 +1,6 @@
 import { useState } from 'react'
-import { readStored } from '../services/storage'
+import { dbApi } from '../services/dbApi'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { authenticate } from '../data/loginCredentials'
 import { useToast } from '../components/toastContext'
 
 export default function Login({ onLogin }) {
@@ -10,7 +9,7 @@ export default function Login({ onLogin }) {
   const [error, setError] = useState('')
   const navigate = useNavigate()
   const location = useLocation()
-  const profile = readStored('tradecraft_profile', null)
+  const [busy, setBusy] = useState(false)
 
   function finishLogin(account) {
     onLogin(account)
@@ -18,23 +17,16 @@ export default function Login({ onLogin }) {
   }
   const toast = useToast()
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault()
-
-    // Look up the account. authenticate() returns the account
-    // object when roll number AND password match, otherwise undefined.
-    const account = authenticate(rollNo, password)
-
-    if (!account) {
-      setError('Invalid roll number or password. Please try again.')
-      toast.error('Invalid roll number or password.')
-      return
-    }
-
-    // Success: save the logged-in user, clear the error and go home.
-    setError('')
-    finishLogin({ rollNo: account.rollNo, name: account.name })
-    toast.success(`Welcome back, ${account.name}!`)
+    setBusy(true)
+    try {
+      const account = await dbApi('login', { rollNo, password })
+      setError('')
+      finishLogin(account)
+      toast.success(`Welcome back, ${account.name}!`)
+    } catch (error) { setError(error.message) }
+    finally { setBusy(false) }
   }
 
   return (
@@ -47,7 +39,7 @@ export default function Login({ onLogin }) {
         </div>
 
         <h1 className="login-title">Log in</h1>
-        <p className="login-subtitle">Classroom demo: use a sample account or continue your saved browser profile.</p>
+        <p className="login-subtitle">Sign in with your roll number, or try the classroom demo account.</p>
 
         <div className="form-group">
           <label className="form-label" htmlFor="rollNo">
@@ -82,16 +74,11 @@ export default function Login({ onLogin }) {
         {/* Only shows when the credentials do not match */}
         {error && <p className="form-error">{error}</p>}
 
-        <button type="submit" className="btn btn-primary login-submit">
+        <button type="submit" disabled={busy} className="btn btn-primary login-submit">
           Continue
         </button>
 
-        <p className="login-subtitle">Sample login: 2510990316 / Rishabh@123</p>
-        {profile && (
-          <button type="button" className="btn btn-outline" onClick={() => finishLogin({ ...profile, name: profile.fullName })}>
-            Continue as {profile.fullName}
-          </button>
-        )}
+        <p className="login-subtitle">Sample login: 2510990316 / TradeCraftDemo!26</p>
         <p className="login-switch">
           New to TradeCraft?{' '}
           <Link to="/register" state={location.state} className="btn-ghost">

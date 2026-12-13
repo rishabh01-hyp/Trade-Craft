@@ -8,7 +8,7 @@ const columns = [
 ]
 
 export default function MySkills() {
-  const { skills, setSkills } = useWorkspace()
+  const { skills, mutate } = useWorkspace()
   const [inputs, setInputs] = useState({ teaches: '', learning: '' })
   const toast = useToast()
 
@@ -16,7 +16,7 @@ export default function MySkills() {
     setInputs((current) => ({ ...current, [column]: value }))
   }
 
-  function addSkill(column) {
+  async function addSkill(column) {
     const name = inputs[column].trim()
     if (!name) return
 
@@ -26,17 +26,18 @@ export default function MySkills() {
       return
     }
 
-    setSkills((current) => ({ ...current, [column]: [...current[column], name] }))
-    setInputs((current) => ({ ...current, [column]: '' }))
-    toast.success(`Added "${name}".`)
+    try {
+      await mutate('skills', { name, kind: column, add: true })
+      setInputs((current) => ({ ...current, [column]: '' }))
+      toast.success(`Added "${name}".`)
+    } catch (error) { toast.error(error.message) }
   }
 
-  function removeSkill(column, name) {
-    setSkills((current) => ({
-      ...current,
-      [column]: current[column].filter((skill) => skill !== name),
-    }))
-    toast.info(`Removed "${name}".`)
+  async function removeSkill(column, name) {
+    try {
+      await mutate('skills', { name, kind: column, add: false })
+      toast.info(`Removed "${name}".`)
+    } catch (error) { toast.error(error.message) }
   }
 
   return (

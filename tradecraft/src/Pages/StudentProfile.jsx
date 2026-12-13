@@ -3,7 +3,8 @@ import { Link, useParams } from 'react-router-dom'
 import RatingDisplay from '../components/RatingDisplay'
 import Loading from '../components/Loading'
 import {useFetchData } from '../hooks/useFetchData'
-import {fetchStudent, getCampusById } from '../data/mockData'
+import { getCampusById } from '../data/mockData'
+import { fetchStudent } from '../services/dbApi'
 
 export default function StudentProfile() {
   const { studentId } = useParams()
@@ -50,7 +51,7 @@ export default function StudentProfile() {
               learningRating={student.learningRating}
             />
             <p className="profile-details">
-              {student.department} &middot; {student.year} &middot; {campus.name}
+              {[student.department, student.year, campus.name].filter(Boolean).join(' · ')}
             </p>
           </div>
         </div>
@@ -66,7 +67,7 @@ export default function StudentProfile() {
             </Link>
           ))}
         </div>
-        <p className="session-count">{student.teachingSessions} teaching sessions</p>
+        <p className="session-count">{student.tier} mentor · {student.teachingSessions} completed teaching sessions · {student.reviewCount} reviews</p>
       </div>
 
       <div className="profile-section">

@@ -1,6 +1,5 @@
 import { useState } from 'react'
-import { writeStored } from '../services/storage'
-import { loginCredentials } from '../data/loginCredentials'
+import { dbApi } from '../services/dbApi'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import TextField from '../components/ui/TextField'
 import SelectField from '../components/ui/SelectField'
@@ -12,6 +11,7 @@ const initialValues = {
   fullName: '',
   rollNo: '',
   email: '',
+  password: '',
   campus: '',
   department: '',
   bio: '',
@@ -38,6 +38,9 @@ const validators = {
     if (!value.trim()) return 'Email is required.'
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(value.trim())) return 'Enter a valid email address.'
     return ''
+  },
+  password(value) {
+    return value.length >= 8 && value.length <= 128 ? '' : 'Use 8 to 128 characters.'
   },
   campus(value) {
     if (!campuses.some((campus) => campus.id === value)) return 'Select your campus.'
@@ -82,6 +85,7 @@ export default function Register({ onLogin }) {
   const [values, setValues] = useState(initialValues)
   const [errors, setErrors] = useState(initialErrors)
   const [touched, setTouched] = useState({})
+  const [busy, setBusy] = useState(false)
   const navigate = useNavigate()
   const location = useLocation()
   const toast = useToast()
@@ -109,7 +113,7 @@ export default function Register({ onLogin }) {
     }
   }
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault()
 
     const nextErrors = validateAll(values)
@@ -122,12 +126,8 @@ export default function Register({ onLogin }) {
       return
     }
 
-    if (loginCredentials.some((account) => account.rollNo === values.rollNo.trim())) {
-      toast.error('This roll number already has a demo login. Use the login page.')
-      return
-    }
-
     const profile = {
+      password: values.password,
       fullName: values.fullName.trim(),
       rollNo: values.rollNo.trim(),
       email: values.email.trim(),
@@ -138,20 +138,15 @@ export default function Register({ onLogin }) {
         .split(',')
         .map((skill) => skill.trim())
         .filter(Boolean),
-      registeredAt: new Date().toLocaleDateString('en-GB', {
-        day: '2-digit',
-        month: 'short',
-        year: 'numeric',
-      }),
     }
-
-    if (!writeStored('tradecraft_profile', profile)) {
-      toast.error('Your profile could not be saved. Enable browser storage and try again.')
-      return
-    }
-    onLogin({ ...profile, name: profile.fullName })
-    toast.success(`Welcome to TradeCraft, ${profile.fullName}!`)
-    navigate(location.state?.from || '/my-skills', { replace: true })
+    setBusy(true)
+    try {
+      const account = await dbApi('register', profile)
+      onLogin(account)
+      toast.success(`Welcome to TradeCraft, ${account.name}!`)
+      navigate(location.state?.from || '/my-skills', { replace: true })
+    } catch (error) { toast.error(error.message) }
+    finally { setBusy(false) }
   }
 
   return (
@@ -162,9 +157,9 @@ export default function Register({ onLogin }) {
           <span className="login-brand-cursor">▊</span>
         </div>
 
-        <h1 className="login-title">Create a demo profile</h1>
+        <h1 className="login-title">Create an account</h1>
         <p className="login-subtitle">
-          Create a browser-only profile to try teaching and booking. No password is needed; this is a classroom demo.
+          Create a profile to teach skills and book sessions.
         </p>
 
         <TextField
@@ -201,6 +196,9 @@ export default function Register({ onLogin }) {
           autoComplete="email"
         />
 
+        <TextField id="password" label="Password" type="password" value={values.password}
+          onChange={handleChange('password')} onBlur={handleBlur('password')} error={errors.password}
+          required autoComplete="new-password" />
         <SelectField
           label="Campus"
           id="campus"
@@ -232,7 +230,7 @@ export default function Register({ onLogin }) {
           error={errors.bio}
           rows={3}
           maxLength={200}
-          placeholder="A short introduction for your saved demo profile..."
+          placeholder="A short introduction for your profile..."
         />
 
         <TextField
@@ -246,8 +244,8 @@ export default function Register({ onLogin }) {
           placeholder="React, Guitar, Public Speaking"
         />
 
-        <button type="submit" className="btn btn-primary login-submit">
-          Create demo profile
+        <button type="submit" disabled={busy} className="btn btn-primary login-submit">
+          Create account
         </button>
 
         <p className="login-switch">

@@ -1,10 +1,4 @@
-// Read-only async student directory. Workspace CRUD lives in React Context.
-import { students } from '../data/mockData.js'
-
-async function request(read) {
-  await new Promise((resolve) => setTimeout(resolve, 300))
-  return read()
-}
+import { dbApi } from './dbApi.js'
 
 export function matches(needle, haystack) {
   return String(haystack || '')
@@ -12,11 +6,7 @@ export function matches(needle, haystack) {
     .includes(String(needle || '').toLowerCase())
 }
 
-export const api = {
-  // GET /<resource>?q=&department=&campus=&skill=&sort=&order=&page=&pageSize=
-  async get(resource, { params = {} } = {}) {
-    return request(() => {
-      if (resource !== 'students') throw new Error('Unknown resource.')
+export function filterStudents(students, params = {}) {
       let items = [...students]
 
       const {
@@ -65,7 +55,11 @@ export const api = {
       const paged = Number.isFinite(pageSize) ? items.slice(start, start + pageSize) : items
 
       return { items: paged, total }
-    })
-  },
+}
 
+export const api = {
+  async get(resource, { params } = {}) {
+    if (resource !== 'students') throw new Error('Unknown resource.')
+    return filterStudents(await dbApi('students'), params)
+  },
 }

@@ -1,3 +1,9 @@
+import { lazy, Suspense, useState } from 'react'
+import { useFetchData } from './hooks/useFetchData'
+import { dbApi } from './services/dbApi'
+import ErrorState from './components/ErrorState'
+import Loading from './components/Loading'
+import PageBoundary from './components/PageBoundary'
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom'
 import WorkspaceProvider from './components/WorkspaceProvider'
 import { AppLayout } from './layouts/AppLayout'
@@ -11,14 +17,25 @@ import CategoryDetail from './Pages/CategoryDetail'
 import SkillPage from './Pages/SkillPage'
 import StudentProfile from './Pages/StudentProfile'
 import Students from './Pages/Students'
-import Community from './Pages/Community'
-import BookingRequest from './Pages/BookingRequest'
-import MySkills from './Pages/MySkills'
-import Bookings from './Pages/Bookings'
 import Login from './Pages/Login'
-import Register from './Pages/Register'
 import NotFound from './Pages/NotFound'
-import ReviewsPage from './Pages/ReviewsPage'
+
+const Community = lazy(() => import('./Pages/Community'))
+const GitHubProfiles = lazy(() => import('./Pages/GitHubProfiles'))
+const BookingRequest = lazy(() => import('./Pages/BookingRequest'))
+const MySkills = lazy(() => import('./Pages/MySkills'))
+const Bookings = lazy(() => import('./Pages/Bookings'))
+const Register = lazy(() => import('./Pages/Register'))
+const ReviewsPage = lazy(() => import('./Pages/ReviewsPage'))
+
+function RouteContent({ children }) {
+  const { pathname } = useLocation()
+  return (
+    <PageBoundary key={pathname}>
+      <Suspense fallback={<Loading full label="Loading page…" />}>{children}</Suspense>
+    </PageBoundary>
+  )
+}
 
 function ProtectedRoute({ user, children }) {
   const location = useLocation()
@@ -30,7 +47,20 @@ function ProtectedRoute({ user, children }) {
 
 function App() {
   const [campusId, setCampusId] = useLocalStorage('tradecraft_campus', campuses[0].id)
-  const [user, setUser] = useLocalStorage('tradecraft_user', null)
+  const { data, loading, error, retry } = useFetchData(() => dbApi('session'), [])
+  const [session, setUser] = useState(undefined)
+  const [logoutError, setLogoutError] = useState('')
+  const user = session === undefined ? data : session
+  if (loading) return <Loading full label="Loading TradeCraft…" />
+  if (error) return <ErrorState message={error.message} onRetry={retry} />
+
+  async function logout() {
+    try {
+      await dbApi('logout', {})
+      setLogoutError('')
+      setUser(null)
+    } catch (error) { setLogoutError(error.message) }
+  }
 
   const campus = getCampusById(campusId)
 
@@ -42,13 +72,16 @@ function App() {
           campus={campus}
           onCampusChange={setCampusId}
           user={user}
-          onLogout={() => setUser(null)}
+          onLogout={logout}
         >
+          {logoutError && <p role="alert">{logoutError}</p>}
+          <RouteContent>
           <Routes>
             <Route path="/" element={<Home campus={campus} user={user} />} />
             <Route path="/search" element={<Search campus={campus} />} />
             <Route path="/students" element={<Students key={campus.id} campus={campus} />} />
             <Route path="/community" element={<Community />} />
+            <Route path="/github-profiles" element={<GitHubProfiles />} />
             <Route path="/categories" element={<Categories />} />
             <Route path="/categories/:categoryId" element={<CategoryDetail />} />
             <Route path="/skill/:skillName" element={<SkillPage campus={campus} />} />
@@ -75,6 +108,7 @@ function App() {
             />
             <Route path="*" element={<NotFound />} />
           </Routes>
+          </RouteContent>
         </AppLayout>
         </WorkspaceProvider>
       </ToastProvider>

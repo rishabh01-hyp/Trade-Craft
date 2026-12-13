@@ -81,6 +81,7 @@ const navGroups = [
       { to: '/search', label: 'Search', icon: icons.search },
       { to: '/students', label: 'Students', icon: icons.users },
       { to: '/community', label: 'Community', icon: icons.globe },
+      { to: '/github-profiles', label: 'GitHub Profiles', icon: icons.search },
       { to: '/categories', label: 'Categories', icon: icons.grid },
     ],
   },

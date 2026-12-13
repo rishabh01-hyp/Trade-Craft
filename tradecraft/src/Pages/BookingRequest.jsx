@@ -6,12 +6,12 @@ import { useWorkspace } from '../components/workspaceContext'
 import { today, validateSession } from '../services/bookings'
 import ErrorState from '../components/ErrorState'
 import { useToast } from '../components/toastContext'
-import { fetchStudent } from '../data/mockData'
+import { fetchStudent } from '../services/dbApi'
 
 export default function BookingRequest() {
   const { studentId } = useParams()
   const { data: student, loading, error, retry } = useFetchData(() => fetchStudent(studentId), [studentId])
-  const { bookings, setBookings } = useWorkspace()
+  const { bookings, mutate } = useWorkspace()
   const toast = useToast()
 
   const [skill, setSkill] = useState('')
@@ -19,6 +19,7 @@ export default function BookingRequest() {
   const [date, setDate] = useState('')
   const [time, setTime] = useState('')
   const [submitted, setSubmitted] = useState(false)
+  const [busy, setBusy] = useState(false)
 
   if (loading) {
     return (
@@ -38,7 +39,7 @@ export default function BookingRequest() {
     )
   }
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault()
     const validationError = validateSession(bookings, date, time)
     if (validationError) return toast.error(validationError)
@@ -46,23 +47,13 @@ export default function BookingRequest() {
       return toast.error('Select an offered skill and session mode.')
     }
 
-    const booking = {
-      id: crypto.randomUUID(),
-      skill,
-      teacher: student.name,
-      teacherId: student.id,
-      mode,
-      date,
-      time,
-      status: 'pending',
-    }
-
-    setBookings((current) => ({
-      ...current,
-      pending: [booking, ...current.pending],
-    }))
-    setSubmitted(true)
-    toast.success(`Session request sent to ${student.name}.`)
+    setBusy(true)
+    try {
+      await mutate('bookings', { skill, teacherId: student.id, mode, start: `${date}T${time}` })
+      setSubmitted(true)
+      toast.success(`Session request for ${student.name} saved.`)
+    } catch (error) { toast.error(error.message) }
+    finally { setBusy(false) }
   }
 
   if (submitted) {
@@ -70,7 +61,7 @@ export default function BookingRequest() {
       <div className="page-content">
         <h1>Session requested</h1>
         <p className="profile-bio">
-          Your request to learn {skill} with {student.name} is saved in this browser.
+          Your request to learn {skill} with {student.name} is saved in the database.
           Use Confirm (demo) in Bookings to try the rest of the session workflow.
         </p>
         <div className="confirmation-actions">
@@ -163,7 +154,7 @@ export default function BookingRequest() {
           />
         </div>
 
-        <button type="submit" className="btn btn-primary" disabled={!mode}>
+        <button type="submit" className="btn btn-primary" disabled={busy || !mode}>
           Request session
         </button>
       </form>

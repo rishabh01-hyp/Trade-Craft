@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import StudentCard from '../components/StudentCard'
 import Loading from '../components/Loading'
 import { useFetchData } from '../hooks/useFetchData'
-import { fetchSkillPage } from '../data/mockData'
+import { fetchSkillPage } from '../services/discovery'
 
 export default function SkillPage({ campus }) {
   const { skillName } = useParams()

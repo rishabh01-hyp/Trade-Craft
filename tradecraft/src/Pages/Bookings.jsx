@@ -1,18 +1,13 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useWorkspace } from '../components/workspaceContext'
-import { today, validateSession, moveBooking } from '../services/bookings'
+import { today, validateSession } from '../services/bookings'
 import { useToast } from '../components/toastContext'
 import Modal from '../components/Modal'
-
-const tabs = [
-  { id: 'upcoming', label: 'Upcoming' },
-  { id: 'pending', label: 'Pending' },
-  { id: 'completed', label: 'Completed' },
-]
+import BookingTabs from '../components/BookingTabs'
 
 export default function Bookings() {
-  const { bookings, setBookings } = useWorkspace()
+  const { bookings, mutate } = useWorkspace()
   const [activeTab, setActiveTab] = useState('upcoming')
   const [confirmCancel, setConfirmCancel] = useState(null)
   const [rescheduleTarget, setRescheduleTarget] = useState(null)
@@ -20,20 +15,17 @@ export default function Bookings() {
   const [rescheduleTime, setRescheduleTime] = useState('')
   const toast = useToast()
 
-  function applyChange(mutator, message) {
-    setBookings(mutator)
-    toast.success(message)
+  async function applyChange(body, message) {
+    try {
+      await mutate('bookings/change', body)
+      toast.success(message)
+      return true
+    } catch (error) { toast.error(error.message); return false }
   }
 
-  function cancelBooking() {
+  async function cancelBooking() {
     if (!confirmCancel) return
-    const id = confirmCancel.id
-    applyChange((current) => ({
-      ...current,
-      pending: current.pending.filter((booking) => booking.id !== id),
-      upcoming: current.upcoming.filter((booking) => booking.id !== id),
-    }), 'Booking cancelled.')
-    setConfirmCancel(null)
+    if (await applyChange({ id: confirmCancel.id, action: 'cancel' }, 'Booking cancelled.')) setConfirmCancel(null)
   }
 
   function openReschedule(booking) {
@@ -42,31 +34,24 @@ export default function Bookings() {
     setRescheduleTime(booking.time || '')
   }
 
-  function saveReschedule(event) {
+  async function saveReschedule(event) {
     event.preventDefault()
     if (!rescheduleTarget) return
 
     const error = validateSession(bookings, rescheduleDate, rescheduleTime, rescheduleTarget.id)
     if (error) return toast.error(error)
-    applyChange((current) => ({
-      ...current,
-      upcoming: current.upcoming.map((booking) =>
-        booking.id === rescheduleTarget.id
-          ? { ...booking, date: rescheduleDate, time: rescheduleTime }
-          : booking
-      ),
-    }), 'Session rescheduled.')
-    setRescheduleTarget(null)
+    if (await applyChange({ id: rescheduleTarget.id, action: 'reschedule', start: `${rescheduleDate}T${rescheduleTime}` },
+      'Session rescheduled.')) setRescheduleTarget(null)
   }
 
   function completeBooking(booking) {
-    applyChange((current) => moveBooking(current, booking, 'completed'), 'Marked as completed.')
+    applyChange({ id: booking.id, action: 'complete' }, 'Marked as completed.')
   }
 
   function confirmBooking(booking) {
     const error = validateSession(bookings, booking.date, booking.time, booking.id)
     if (error) return toast.error(error)
-    applyChange((current) => moveBooking(current, booking, 'upcoming'), 'Demo session confirmed.')
+    applyChange({ id: booking.id, action: 'confirm' }, 'Demo session confirmed.')
   }
 
   function rescheduleModal() {
@@ -147,8 +132,7 @@ export default function Bookings() {
     )
   }
 
-  const current = bookings
-  const items = current[activeTab] || []
+  const items = bookings[activeTab]
 
   return (
     <div className="page-content">
@@ -157,20 +141,7 @@ export default function Bookings() {
         <p>Manage your sessions. Confirm (demo) simulates a teacher accepting your request.</p>
       </div>
 
-      <div className="booking-tabs">
-        {tabs.map((tab) => (
-          <button
-            key={tab.id}
-            type="button"
-            className={`booking-tab ${activeTab === tab.id ? 'active' : ''}`}
-            aria-pressed={activeTab === tab.id}
-            onClick={() => setActiveTab(tab.id)}
-          >
-            {tab.label}
-            <span className="tab-count">{(current[tab.id] || []).length}</span>
-          </button>
-        ))}
-      </div>
+      <BookingTabs activeTab={activeTab} bookings={bookings} onSelect={setActiveTab} />
 
       {items.length === 0 ? (
         <p className="empty-state">

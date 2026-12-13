@@ -6,19 +6,19 @@ export function useFetchData(load, deps) {
   const [result, setResult] = useState({ key: null, data: null, error: null })
 
   useEffect(() => {
-    let cancelled = false
+    const controller = new AbortController()
 
-    Promise.resolve().then(load)
+    Promise.resolve().then(() => {
+      if (!controller.signal.aborted) return load(controller.signal)
+    })
       .then((data) => {
-        if (!cancelled) setResult({ key: requestKey, data, error: null })
+        if (!controller.signal.aborted) setResult({ key: requestKey, data, error: null })
       })
       .catch((error) => {
-        if (!cancelled) setResult({ key: requestKey, data: null, error })
+        if (!controller.signal.aborted) setResult({ key: requestKey, data: null, error })
       })
 
-    return () => {
-      cancelled = true
-    }
+    return () => controller.abort()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [requestKey, attempt])
 
