@@ -62,29 +62,42 @@ export async function openDatabase(config = databaseConfig()) {
       if (result.acquired !== 1) throw new Error('Could not acquire MySQL migration lock.')
       try {
         await conn.query('CREATE TABLE IF NOT EXISTS schema_migrations (version INT PRIMARY KEY) ENGINE=InnoDB')
-        if ((await api(conn).query('SELECT 1 FROM schema_migrations WHERE version=1')).rows.length) return
-        const schema = await readFile(new URL('../db/001-schema.sql', import.meta.url), 'utf8')
-        for (const sql of schema.split(';\n').map((s) => s.trim()).filter(Boolean)) await conn.query(sql)
-        const workflows = await readFile(new URL('../db/002-workflows.sql', import.meta.url), 'utf8')
-        for (const sql of workflows.replace(/^DELIMITER .*$/gm, '').split('$$').map((s) => s.trim()).filter(Boolean)) {
-          await conn.query(sql)
-        }
-        const demoHash = await hashPassword('TradeCraftDemo!26')
-        await transaction(conn, async (tx) => {
-          for (const campus of campuses) await tx.query('INSERT INTO campuses VALUES (?,?)', [campus.id, campus.name])
-          for (const department of departments) await tx.query('INSERT INTO departments VALUES (?)', [department])
-          for (const s of students) {
-            await tx.query('INSERT INTO students(id,name,campus,department,bio,study_year) VALUES (?,?,?,?,?,?)',
-              [s.id,s.name,s.campus,s.department,s.bio,s.year])
-            for (const kind of ['teaches','learning']) {
-              for (const skill of s[kind]) await tx.query('CALL save_skill(?,?,?,TRUE)', [s.id,skill,kind])
-            }
-            for (const mode of s.teachingModes) await tx.query('INSERT INTO teaching_modes VALUES (?,?)', [s.id,mode])
-            for (const label of s.availability) await tx.query('INSERT INTO availability_labels VALUES (?,?)', [s.id,label])
+        const { rows } = await api(conn).query('SELECT version FROM schema_migrations')
+        const versions = new Set(rows.map(({ version }) => version))
+        if (!versions.has(1)) {
+          const schema = await readFile(new URL('../db/001-schema.sql', import.meta.url), 'utf8')
+          for (const sql of schema.split(/;\r?\n/).map((s) => s.trim()).filter(Boolean)) await conn.query(sql)
+          const workflows = await readFile(new URL('../db/002-workflows.sql', import.meta.url), 'utf8')
+          for (const sql of workflows.replace(/^DELIMITER .*$/gm, '').split('$$').map((s) => s.trim()).filter(Boolean)) {
+            await conn.query(sql)
           }
-          await tx.query('INSERT INTO accounts VALUES (?,?,?,?)', ['2510990316','rishabh','demo@tradecraft.example',demoHash])
-          await tx.query('INSERT INTO schema_migrations VALUES (1)')
-        })
+          await transaction(conn, async (tx) => {
+            for (const campus of campuses) await tx.query('INSERT INTO campuses VALUES (?,?)', [campus.id, campus.name])
+            for (const department of departments) await tx.query('INSERT INTO departments VALUES (?)', [department])
+            for (const s of students) {
+              await tx.query('INSERT INTO students(id,name,campus,department,bio,study_year) VALUES (?,?,?,?,?,?)',
+                [s.id,s.name,s.campus,s.department,s.bio,s.year])
+              for (const kind of ['teaches','learning']) {
+                for (const skill of s[kind]) await tx.query('CALL save_skill(?,?,?,TRUE)', [s.id,skill,kind])
+              }
+              for (const mode of s.teachingModes) await tx.query('INSERT INTO teaching_modes VALUES (?,?)', [s.id,mode])
+              for (const label of s.availability) await tx.query('INSERT INTO availability_labels VALUES (?,?)', [s.id,label])
+            }
+            await tx.query('INSERT INTO schema_migrations VALUES (1)')
+          })
+        }
+        if (!versions.has(2)) {
+          const schema = await readFile(new URL('../db/004-demo-ratings.sql', import.meta.url), 'utf8')
+          await conn.query(schema)
+          await transaction(conn, async (tx) => {
+            for (const { id, teachingRating, learningRating } of students) {
+              await tx.query(`INSERT INTO demo_ratings(student_id, teaching_rating, learning_rating)
+                SELECT s.id, ?, ? FROM students s LEFT JOIN demo_ratings d ON d.student_id=s.id
+                WHERE s.id=? AND d.student_id IS NULL`, [teachingRating, learningRating, id])
+            }
+            await tx.query('INSERT INTO schema_migrations VALUES (2)')
+          })
+        }
       } finally { await conn.execute('SELECT RELEASE_LOCK(?)', [lock]) }
     })
   } catch (error) {
@@ -99,14 +112,17 @@ export async function openDatabase(config = databaseConfig()) {
 }
 
 export const directorySql = `SELECT s.id, s.name, s.campus, s.department, s.bio, s.study_year AS year,
-  CAST(COALESCE(p.average_rating,0) AS DOUBLE) AS teachingRating, p.completed_sessions AS teachingSessions,
+  CAST(COALESCE(p.average_rating,d.teaching_rating,0) AS DOUBLE) AS teachingRating,
+  (p.average_rating IS NULL AND d.student_id IS NOT NULL) AS isDemoTeachingRating,
+  p.completed_sessions AS teachingSessions,
   (SELECT COUNT(*) FROM bookings WHERE learner_id = s.id AND status = 'completed') AS learningSessions,
-  0 AS learningRating, p.tier, p.review_count AS reviewCount,
+  CAST(COALESCE(d.learning_rating,0) AS DOUBLE) AS learningRating,
+  (d.student_id IS NOT NULL) AS isDemoLearningRating, p.tier, p.review_count AS reviewCount,
   (SELECT JSON_ARRAYAGG(k.name) FROM student_skills sk JOIN skills k ON k.id=sk.skill_id WHERE sk.student_id=s.id AND sk.kind='teaches') AS teaches,
   (SELECT JSON_ARRAYAGG(k.name) FROM student_skills sk JOIN skills k ON k.id=sk.skill_id WHERE sk.student_id=s.id AND sk.kind='learning') AS learning,
   (SELECT JSON_ARRAYAGG(mode) FROM teaching_modes WHERE student_id=s.id) AS teachingModes,
   (SELECT JSON_ARRAYAGG(label) FROM availability_labels WHERE student_id=s.id) AS availability
-  FROM students s JOIN teacher_portfolio p ON p.id=s.id`
+  FROM students s JOIN teacher_portfolio p ON p.id=s.id LEFT JOIN demo_ratings d ON d.student_id=s.id`
 
 export function formatStudent(s) {
   if (!s) return null

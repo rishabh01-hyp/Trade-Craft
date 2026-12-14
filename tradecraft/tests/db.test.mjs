@@ -4,12 +4,14 @@ import { randomUUID, randomBytes } from 'node:crypto'
 import mysql from 'mysql2/promise'
 import { databaseConfig, openDatabase } from '../server/database.mjs'
 import { createApi } from '../server/api.mjs'
+import { provisionClassroomAccounts } from '../server/classroomAccounts.mjs'
 
 const student = {
   rollNo: '4987654321', fullName: 'Jane Doe', email: '  Jane@Example.com  ', password: 'ClassroomFixture19',
   campus: 'Punjab', department: 'Computer Science', bio: '', skillsToTeach: ['React', 'CSS'],
 }
-const demo = { rollNo: '2510990316', password: 'TradeCraftDemo!26' }
+const demo = { rollNo: '2510990316', password: 'RishabhTestFixture!26' }
+const second = { rollNo: '2510990029', password: 'NishantTestFixture!26' }
 const row = async (db, sql, params) => (await db.query(sql, params)).rows[0]
 
 await test('TradeCraft live MySQL and HTTP verification', async (t) => {
@@ -32,6 +34,10 @@ await test('TradeCraft live MySQL and HTTP verification', async (t) => {
   await admin.query(`CREATE DATABASE \`${database}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_as_cs`)
   created = true
   db = await openDatabase(config)
+  const passwords = [demo.password, second.password]
+  await provisionClassroomAccounts(db, ['OldTestFixture!26', second.password])
+  await provisionClassroomAccounts(db, passwords)
+  await provisionClassroomAccounts(db, passwords)
   server = createApi(db)
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
   async function req(path, body, cookie) {
@@ -41,19 +47,45 @@ await test('TradeCraft live MySQL and HTTP verification', async (t) => {
     const r = await fetch(`http://127.0.0.1:${server.address().port}/api/${path}`, {
       method: body === undefined ? 'GET' : 'POST', headers, body: JSON.stringify(body),
     })
-    return { status: r.status, data: await r.json(), cookie: r.headers.get('set-cookie')?.split(';')[0] }
+    const setCookie = r.headers.get('set-cookie')
+    return { status: r.status, data: await r.json(), setCookie, cookie: setCookie?.split(';')[0] }
   }
+  await t.test('seeded students have demo scores but no fabricated activity', async () => {
+    const { status, data } = await req('students')
+    assert.equal(status, 200)
+    assert.ok(data.length > 1)
+    for (const profile of data) {
+      assert.ok(profile.teachingRating >= 1 && profile.teachingRating <= 5)
+      assert.ok(profile.learningRating >= 1 && profile.learningRating <= 5)
+      assert.equal(profile.isDemoTeachingRating, 1)
+      assert.equal(profile.isDemoLearningRating, 1)
+      assert.equal(profile.teachingSessions, 0)
+      assert.equal(profile.learningSessions, 0)
+      assert.equal(profile.reviewCount, 0)
+    }
+    assert.ok(new Set(data.map((s) => s.teachingRating)).size > 1)
+    assert.ok(new Set(data.map((s) => s.learningRating)).size > 1)
+  })
   let jane, janeId, mentor, booking
   await t.test('UC-1: registration validates and rolls back; login uses a DB session', async () => {
     assert.equal((await req('workspace')).status, 401)
-    assert.equal((await req('login', { ...demo, password: 'wrong' })).status, 401)
+    assert.equal((await req('login', { ...demo, password: 'OldTestFixture!26' })).status, 401)
+    const nishant = await req('login', second)
+    assert.equal(nishant.status, 200)
+    assert.equal(nishant.data.id, 'nishant')
     assert.equal((await req('register', { ...student, email: 'bad-email' })).status, 400)
     assert.equal((await row(db, 'SELECT COUNT(*) AS n FROM students WHERE name=?', [student.fullName])).n, 0)
     const registration = await req('register', student)
     assert.equal(registration.status, 200, JSON.stringify(registration.data))
+    assert.match(registration.setCookie, /HttpOnly; SameSite=Strict; Path=\/; Max-Age=604800/)
     jane = registration.cookie
     janeId = registration.data.id
     assert.ok(!janeId.includes(student.rollNo))
+    const { data: profile } = await req(`students/${janeId}`)
+    assert.equal(profile.teachingRating, 0)
+    assert.equal(profile.learningRating, 0)
+    assert.equal(profile.isDemoTeachingRating, 0)
+    assert.equal(profile.isDemoLearningRating, 0)
     assert.equal((await req('session', undefined, jane)).data.rollNo, student.rollNo)
     const account = await row(db, 'SELECT email, password_hash FROM accounts WHERE roll_no=?', [student.rollNo])
     assert.equal(account.email, 'jane@example.com')
@@ -125,7 +157,10 @@ await test('TradeCraft live MySQL and HTTP verification', async (t) => {
   await t.test('UC-7: grouped joins, averages and CASE classify a mentor', async () => {
     const portfolio = await row(db, "SELECT completed_sessions, review_count, average_rating, tier FROM teacher_portfolio WHERE id='rishabh'")
     assert.deepEqual(portfolio, { completed_sessions: 1, review_count: 1, average_rating: '5.00', tier: 'Active' })
-    assert.equal((await req('students/rishabh')).data.teachingRating, 5)
+    const { data: profile } = await req('students/rishabh')
+    assert.equal(profile.teachingRating, 5)
+    assert.equal(profile.isDemoTeachingRating, 0)
+    assert.equal(profile.isDemoLearningRating, 1)
     t.diagnostic(JSON.stringify(portfolio))
   })
   await t.test('UC-8: inactivity cursor validates input and avoids duplicate daily flags', async () => {
@@ -135,7 +170,7 @@ await test('TradeCraft live MySQL and HTTP verification', async (t) => {
     })
     await assert.rejects(scan(-1), { sqlState: '45000' })
     const first = await scan(0)
-    assert.equal(first.p_count, 2)
+    assert.equal(first.p_count, 3)
     assert.equal((await scan(0)).p_count, 0)
     t.diagnostic(JSON.stringify(first))
   })
@@ -146,6 +181,13 @@ await test('TradeCraft live MySQL and HTTP verification', async (t) => {
     db = await openDatabase(config)
     assert.equal((await row(db, 'SELECT status FROM bookings WHERE id=?', [booking])).status, 'completed')
     assert.equal((await row(db, 'SELECT rating FROM reviews WHERE booking_id=?', [booking])).rating, 5)
-    assert.equal((await row(db, 'SELECT COUNT(*) AS n FROM accounts')).n, 2)
+    assert.equal((await row(db, 'SELECT COUNT(*) AS n FROM accounts')).n, 3)
+    await new Promise((resolve) => server.close(resolve))
+    server = createApi(db)
+    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
+    assert.equal((await req('session', undefined, mentor)).data.id, 'rishabh')
+    const login = await req('login', { rollNo: student.rollNo, password: student.password })
+    assert.equal(login.status, 200)
+    assert.equal(login.data.id, janeId)
   })
 })

@@ -23,7 +23,11 @@ npm run dev
 
 Open the Vite URL (normally `http://localhost:5173`). The same command starts the Node API on `127.0.0.1:4174`. If PowerShell blocks `npm.ps1`, use `npm.cmd`.
 
-Try **2510990316 / TradeCraftDemo!26**, or create an account with a fictional email and a different ten-digit roll number. Browse another student's profile, request a future slot (India time), choose **Confirm (demo)**, then reschedule or complete the session. Submit a review and reload. The learner sees feedback given; the teacher sees it as received feedback and in their teaching rating. The browser stores only the campus preference. The MySQL database is seeded fresh; records in old browser storage or the retired `.tradecraft-db/` PGlite folder are not imported.
+Use **Create an account** to register with an email and a unique ten-digit roll number. Your profile, skills, and password hash are saved in MySQL. Registration signs you in immediately. The browser keeps an HTTP-only session cookie for up to seven days (or until you log out), and you can sign in again with the same credentials afterward. Records in old browser storage or the retired `.tradecraft-db/` PGlite folder are not imported.
+
+For the two local classroom profiles (roll numbers `2510990316` and `2510990029`), set `TRADECRAFT_RISHABH_PASSWORD` and `TRADECRAFT_NISHANT_PASSWORD` in your ignored `.env` or shell environment, then run `npm run db:classroom-accounts`. This creates or updates the accounts without changing their profiles, and passwords are not built into the app. Do not provision shared classroom credentials on a public deployment.
+
+Browse another student's profile, request a future slot (India time), choose **Confirm (demo)**, then reschedule or complete the session. Submit a review and reload. The learner sees feedback given; the teacher sees it as received feedback and in their teaching rating.
 
 ## Database and verification
 
@@ -33,7 +37,8 @@ Try **2510990316 / TradeCraftDemo!26**, or create an account with a fictional em
 | [`db/002-workflows.sql`](db/002-workflows.sql) | Stored procedures, UDF, `IN`/`OUT`, `CASE`, `IF`, `LOOP`, `WHILE`, `SIGNAL`, handlers, row locks, triggers, cursors and analytical view |
 | [`server/database.mjs`](server/database.mjs) | mysql2 pool, prepared SQL, migration lock, InnoDB transactions and joined reads |
 | [`server/api.mjs`](server/api.mjs) | Registration, scrypt password hashes, session cookies and owner-scoped mutations |
-| [`tests/db.test.mjs`](tests/db.test.mjs) | Eight live SQL/HTTP cases, competing requests, rollback, and persistence after reconnecting |
+| [`db/004-demo-ratings.sql`](db/004-demo-ratings.sql) | Demo rating table, installed on API startup for both new and existing databases |
+| [`tests/db.test.mjs`](tests/db.test.mjs) | Live SQL/HTTP cases, competing requests, rollback, and persistence after reconnecting |
 
 ```sh
 npm test                # Node unit tests and Jest UI tests; no server required
@@ -45,11 +50,38 @@ npm run db:report -- path/to/TradeCraft_DBMS_Project_Report.docx
 
 The live tests/report use a temporary `tradecraft_test_<random>` schema and drop it afterwards. Supply credentials on a **disposable test instance** that can create/drop these schemas and install objects. To use a separate test identity on the configured host/port, set `TRADECRAFT_MYSQL_TEST_USER` and `TRADECRAFT_MYSQL_TEST_PASSWORD`; tests otherwise use the app connection's credentials. CI starts a MySQL 8.0 service for these tests. First-run MySQL DDL auto-commits; seeds and the version marker commit in a separate transaction. Application mutations and batch calls use explicit InnoDB transactions. If demonstrating `CALL`s directly in a SQL client, wrap multi-statement routines with `START TRANSACTION`, then `COMMIT` on success or `ROLLBACK` on error.
 
+## Where to add or edit data
+
+**Through the app or code:** Use **Register**, **My Skills**, and **Reviews & Ratings** for live data. The corresponding API handlers are in [`server/api.mjs`](server/api.mjs); they call `register_student`, `save_skill`, and `submit_review` from [`db/002-workflows.sql`](db/002-workflows.sql) with bound parameters inside transactions. To change sample data for a **fresh** database, edit the `students` array in [`src/data/mockData.js`](src/data/mockData.js). [`server/database.mjs`](server/database.mjs) loads those profiles and scores on first migration; editing the file does not overwrite an initialized database.
+
+**Through MySQL Workbench or the MySQL CLI:** Run the following against your configured database (replace `tradecraft` if needed), after starting the API at least once:
+
+```sql
+USE tradecraft;
+SELECT id, name FROM students ORDER BY name;
+SELECT * FROM demo_ratings ORDER BY student_id;
+
+-- Update the sample scores for an existing seeded student.
+UPDATE demo_ratings
+SET teaching_rating = 4.6, learning_rating = 4.8
+WHERE student_id = 'rishabh';
+
+-- Add a directory profile and a teaching skill. This does not create a login.
+START TRANSACTION;
+INSERT INTO students (id, name, campus, department)
+VALUES ('sample-student', 'Sample Student', 'Punjab', 'Computer Science');
+INSERT INTO teaching_modes (student_id, mode) VALUES ('sample-student', 'Google Meet');
+CALL save_skill('sample-student', 'React', 'teaches', TRUE);
+COMMIT;
+```
+
+Use the Register form if the student needs a login. For real teaching feedback, use `CALL submit_review('learner-id', 'completed-booking-id', 5, 'Great session!');` in a transaction, replacing both IDs with values from `bookings`. The rating must be 1–5, and the booking must belong to that learner, be completed, and not already have a review.
+
 ## Limits
 
 - Confirm and Complete simulate the teacher and session lifecycle; no invitation is sent. Slot checks enforce matching start times, not overlapping durations or real calendars.
-- Seeded directory profiles are sample data; the category catalog, home suggestions and GitHub fallbacks remain bundled separately. Ratings and completed counts come from stored sessions/reviews.
-- Static hosting alone cannot run the database workflow. Deploy the API with same-origin routing for `/api` and a MySQL server. Remove the shared demo account, enforce HTTPS with Secure cookies, and add abuse controls and backups before public deployment.
+- Seeded profiles show labeled demo scores until there is real feedback for that role. Real teaching reviews take precedence over demo teaching scores; there is no learner-review workflow, so learning scores are demo-only. New registrations start unrated. Demo scores do not create sessions or reviews.
+- Static hosting alone cannot run the database workflow. Deploy the API with same-origin routing for `/api` and a MySQL server. Do not deploy shared classroom accounts, enforce HTTPS with Secure cookies, and add abuse controls and backups before public deployment.
 - The older [viva guide](FLOW_OF_CONTROL.md), [implementation decisions](DECISIONS.md) and [PE syllabus mapping](PROJECT_TOPICS.md) describe the original front-end version in places. Use this README and the DBMS report for current data flows.
 
 - `db/003-syllabus-queries.sql`: demo queries (HAVING, joins, set operations, DCL, savepoints). Run manually after the app has created the schema.

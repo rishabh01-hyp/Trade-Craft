@@ -20,6 +20,8 @@ export default function StudentCard({ student }) {
           <RatingDisplay
             teachingRating={student.teachingRating}
             learningRating={student.learningRating}
+            isDemoTeachingRating={student.isDemoTeachingRating}
+            isDemoLearningRating={student.isDemoLearningRating}
           />
         </div>
         <span className="student-sessions">{student.teachingSessions} sessions</span>

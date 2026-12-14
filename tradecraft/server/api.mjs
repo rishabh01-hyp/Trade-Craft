@@ -46,14 +46,16 @@ export function createApi(db) {
       const userSql = 'SELECT a.roll_no AS rollNo, s.id, s.name FROM accounts a JOIN students s ON s.id=a.student_id'
       const user = token ? (await db.query(`${userSql} JOIN login_sessions ls ON ls.roll_no=a.roll_no
         WHERE ls.token_hash=? AND ls.expires_at > CURRENT_TIMESTAMP`, [digest(token)])).rows[0] : undefined
-      async function startSession(rollNo) {
+      async function startSession(rollNo, register) {
         const nextToken = randomBytes(32).toString('hex')
-        await db.transaction(async (tx) => {
+        const account = await db.transaction(async (tx) => {
+          if (register) await register(tx)
           await tx.query('DELETE FROM login_sessions WHERE expires_at <= CURRENT_TIMESTAMP OR token_hash=?', [token ? digest(token) : null])
-          await tx.query('INSERT INTO login_sessions VALUES (?,?,CURRENT_TIMESTAMP + INTERVAL 7 DAY)', [digest(nextToken), rollNo])
+          await tx.query('INSERT INTO login_sessions VALUES (?,?,TIMESTAMPADD(SECOND,?,CURRENT_TIMESTAMP))', [digest(nextToken), rollNo, sessionSeconds])
+          return (await tx.query(`${userSql} WHERE a.roll_no=?`, [rollNo])).rows[0]
         })
         res.setHeader('Set-Cookie', cookie(nextToken, sessionSeconds))
-        send(200, (await db.query(`${userSql} WHERE a.roll_no=?`, [rollNo])).rows[0])
+        send(200, account)
       }
       if (isGet && path === '/api/session') return send(200, user ?? null)
       if (isGet && path === '/api/students') return send(200, (await db.query(`${directorySql} ORDER BY s.name,s.id`)).rows.map(formatStudent))
@@ -75,9 +77,9 @@ export function createApi(db) {
           Array.isArray(skillsToTeach) && skillsToTeach.length >= 1 && skillsToTeach.length <= 5 &&
           skillsToTeach.every((skill) => text(skill, 60) && skill.trim().length >= 2) &&
           new Set(skillsToTeach.map((s) => s.trim().toLowerCase())).size === skillsToTeach.length)
-        await call('CALL register_student(?,?,?,?,?,?,?,?)',
-          [rollNo, fullName, email, await hashPassword(password), campus, department, bio, JSON.stringify(skillsToTeach)])
-        return await startSession(rollNo)
+        const passwordHash = await hashPassword(password)
+        return await startSession(rollNo, (tx) => tx.query('CALL register_student(?,?,?,?,?,?,?,?)',
+          [rollNo, fullName, email, passwordHash, campus, department, bio, JSON.stringify(skillsToTeach)]))
       }
       if (!isGet && path === '/api/logout') {
         if (token) await db.query('DELETE FROM login_sessions WHERE token_hash=?', [digest(token)])

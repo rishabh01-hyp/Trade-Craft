@@ -9,6 +9,7 @@
   "scripts": {
     "dev": "concurrently -k -n api,web \"npm:server\" \"vite\"",
     "server": "node --env-file-if-exists=.env server/start.mjs",
+    "db:classroom-accounts": "node --env-file-if-exists=.env scripts/classroom-accounts.mjs",
     "db:maintenance": "node --env-file-if-exists=.env server/start.mjs --maintenance",
     "db:report": "node --env-file-if-exists=.env scripts/db-report.mjs",
     "build": "vite build",

@@ -49,6 +49,8 @@ export default function StudentProfile() {
             <RatingDisplay
               teachingRating={student.teachingRating}
               learningRating={student.learningRating}
+              isDemoTeachingRating={student.isDemoTeachingRating}
+              isDemoLearningRating={student.isDemoLearningRating}
             />
             <p className="profile-details">
               {[student.department, student.year, campus.name].filter(Boolean).join(' · ')}

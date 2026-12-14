@@ -181,7 +181,7 @@ export default function Register({ onLogin }) {
           onBlur={handleBlur('rollNo')}
           error={errors.rollNo}
           hint="10-digit college roll number"
-          placeholder="e.g. 2510990316"
+          autoComplete="username"
         />
 
         <TextField

@@ -39,7 +39,7 @@ export default function Login({ onLogin }) {
         </div>
 
         <h1 className="login-title">Log in</h1>
-        <p className="login-subtitle">Sign in with your roll number, or try the classroom demo account.</p>
+        <p className="login-subtitle">Sign in with your roll number and password.</p>
 
         <div className="form-group">
           <label className="form-label" htmlFor="rollNo">
@@ -51,7 +51,9 @@ export default function Login({ onLogin }) {
             className="form-input"
             value={rollNo}
             onChange={(event) => setRollNo(event.target.value)}
-            placeholder="e.g. 2510990316"
+            placeholder="Enter your roll number"
+            autoComplete="username"
+            inputMode="numeric"
             required
           />
         </div>
@@ -67,6 +69,7 @@ export default function Login({ onLogin }) {
             value={password}
             onChange={(event) => setPassword(event.target.value)}
             placeholder="Enter your password"
+            autoComplete="current-password"
             required
           />
         </div>
@@ -78,7 +81,6 @@ export default function Login({ onLogin }) {
           Continue
         </button>
 
-        <p className="login-subtitle">Sample login: 2510990316 / TradeCraftDemo!26</p>
         <p className="login-switch">
           New to TradeCraft?{' '}
           <Link to="/register" state={location.state} className="btn-ghost">
