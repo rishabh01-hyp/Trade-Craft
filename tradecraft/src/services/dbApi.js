@@ -1,3 +1,7 @@
+/**
+ * Sends a GET (when `body` is omitted) or JSON POST request to `/api/<path>`.
+ * Throws a user-friendly Error when the API server is unreachable or returns an error status.
+ */
 export async function dbApi(path, body) {
   const options = body === undefined ? undefined : {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
@@ -17,4 +21,5 @@ export async function dbApi(path, body) {
   return data
 }
 
+/** Fetches a single student profile by ID from the backend API. */
 export const fetchStudent = (id) => dbApi(`students/${encodeURIComponent(id)}`)
