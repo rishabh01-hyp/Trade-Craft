@@ -4,6 +4,7 @@
 export default function Pagination({ page, totalPages, onChange, window = 2 }) {
   if (totalPages <= 1) return null
 
+  // Build visible page numbers with ellipsis gaps for skipped ranges.
   const pages = []
   for (let i = 1; i <= totalPages; i += 1) {
     if (i === 1 || i === totalPages || Math.abs(i - page) <= window) {

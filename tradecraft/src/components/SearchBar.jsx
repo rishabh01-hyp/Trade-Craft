@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 
+/** Global skill search input that navigates to `/search?q=...` on submit. */
 export default function SearchBar({ placeholder = 'Search skills...', large = false, initialQuery = '' }) {
   const [query, setQuery] = useState(initialQuery)
   const navigate = useNavigate()

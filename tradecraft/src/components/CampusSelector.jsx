@@ -1,10 +1,12 @@
 import { useState, useRef, useEffect } from 'react'
 import { campuses } from '../data/mockData'
 
+/** Dropdown selector for filtering directory and search results by campus. */
 export default function CampusSelector({ campus, onCampusChange }) {
   const [open, setOpen] = useState(false)
   const ref = useRef(null)
 
+  // Close the dropdown when clicking outside the selector container.
   useEffect(() => {
     function handleClick(event) {
       if (ref.current && !ref.current.contains(event.target)) {
