@@ -1,9 +1,11 @@
 import { githubTimeoutMs } from '../config'
 
+/** Validates GitHub username syntax (1-39 alphanumeric/single-hyphen characters). */
 export function validGitHubLogin(login) {
   return /^(?!.*--)[a-z\d](?:[a-z\d-]{0,37}[a-z\d])?$/i.test(login)
 }
 
+/** Performs a timed GET request against `https://api.github.com` with optional abort signal. */
 export async function githubRequest(path, signal) {
   const deadline = AbortSignal.timeout(githubTimeoutMs)
   try {
@@ -25,6 +27,7 @@ export async function githubRequest(path, signal) {
   }
 }
 
+/** Fetches and validates a public GitHub user profile by username. */
 export async function fetchGitHubProfile(login, signal) {
   const { data } = await githubRequest(`/users/${encodeURIComponent(login)}`, signal)
   if (typeof data?.login !== 'string' || !validGitHubLogin(data.login)) {
@@ -33,6 +36,7 @@ export async function fetchGitHubProfile(login, signal) {
   return data
 }
 
+/** Fetches a page of recently updated repositories for `login` along with pagination state. */
 export async function fetchGitHubRepos(login, page, signal) {
   const { data, link } = await githubRequest(
     `/users/${encodeURIComponent(login)}/repos?sort=updated&per_page=8&page=${page}`, signal,
