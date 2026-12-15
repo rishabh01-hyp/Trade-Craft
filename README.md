@@ -51,16 +51,16 @@ flowchart LR
 
 ## 🚀 Try it in 60 seconds
 
-Requires **Node.js 18+**. The app lives in the `tradecraft/` folder.
+Requires **Node.js 24+** and **MySQL 8.0**. Follow the [database setup and deployment guide](tradecraft/README.md) before running the commands below.
 
 ```sh
 git clone https://github.com/rishabh01-hyp/Trade-Craft.git
 cd Trade-Craft/tradecraft
-npm install
+npm ci
 npm run dev
 ```
 
-Open the URL Vite prints (usually `http://localhost:5173`). Sample accounts are in `src/data/loginCredentials.js`, or register a demo profile with any ten-digit roll number.
+Open the URL Vite prints (usually `http://localhost:5173`). Use the seeded demo sign-in documented in the app README, or register a demo profile with an unused ten-digit roll number.
 
 **Quick tour:** log in → open **Students** → pick a teacher → **Request session** → go to **Bookings** → confirm it → complete it → write a **Review**.
 
@@ -73,9 +73,11 @@ Open the URL Vite prints (usually `http://localhost:5173`). Sample accounts are 
 |---|---|
 | `npm run dev` | Dev server with hot reload |
 | `npm run build` | Production build in `dist/` |
-| `npm run preview` | Serve the production build locally |
+| `npm start` | Serve the production frontend and API together |
+| `npm run preview` | Preview the production frontend locally (run `npm run server` separately for API calls) |
 | `npm run lint` | Run ESLint |
-| `npm test` | Run the workflow tests |
+| `npm test` | Run Node workflow/deployment tests and Jest UI tests |
+| `npm run test:db` | Run live MySQL and HTTP integration tests |
 
 </details>
 
@@ -144,19 +146,18 @@ tradecraft/
 - [x] Context-based workspace for bookings and skills
 - [x] Validated, reusable form components
 - [x] Async loading, error and retry handling
-- [ ] Node/Express backend with a MySQL database (raw SQL, no ORM)
+- [x] Node.js HTTP backend with MySQL (raw SQL, no ORM)
 - [ ] **Skill Credits**: earn credits by teaching, spend them to learn
 - [ ] Google Meet link on every online session
 
 ## ⚠️ Demo boundaries
 
-TradeCraft runs entirely in the browser for now.
+TradeCraft stores accounts, skills, bookings, and reviews in MySQL; the browser stores the campus preference locally.
 
-- Data lives in `localStorage`, so it is local and editable. Login and route guards are teaching examples, not real authentication.
 - Teacher confirmation and completion are simulated. Nothing is sent to another person.
-- Sample students and ratings are fixtures. Registering does not add anyone to the public directory.
+- The directory starts with sample students and includes new registered profiles. Booking and review data drive real counts and ratings.
 - Slot checks compare start times only, not session length.
-- Hosting must serve `index.html` for every route (for example `/students`).
+- Use `npm start` on a Node web service with MySQL to serve the SPA and `/api/*` together. Static hosting alone does not run the API.
 
 ## 📚 Go deeper
 

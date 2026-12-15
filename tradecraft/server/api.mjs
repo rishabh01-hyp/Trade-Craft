@@ -3,7 +3,7 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import { checkPassword, directorySql, formatStudent, hashPassword, workspace } from './database.mjs'
 
 const digest = (token) => createHash('sha256').update(token).digest('hex')
-const cookie = (value, maxAge) => `tc_session=${value}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${maxAge}`
+const cookie = (value, maxAge, secure) => `tc_session=${value}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${maxAge}${secure ? '; Secure' : ''}`
 const sessionSeconds = 86_400 * 7
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
 const bookingTime = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/
@@ -26,7 +26,7 @@ async function readJson(req) {
     return body
   } catch { throw failure(400, 'Expected a JSON object.') }
 }
-export function createApi(db) {
+export function createApi(db, { frontend, secureCookies = false } = {}) {
   return createServer(async (req, res) => {
     const send = (status, result) => {
       res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' })
@@ -34,6 +34,7 @@ export function createApi(db) {
     }
     try {
       const path = new URL(req.url, 'http://localhost').pathname
+      if (frontend && path !== '/api' && !path.startsWith('/api/')) return await frontend(req, res, path)
       const isGet = req.method === 'GET'
       if (!isGet && req.method !== 'POST') throw failure(405, 'Method not allowed.')
       if (!isGet && (req.headers['sec-fetch-site'] === 'cross-site' ||
@@ -54,7 +55,7 @@ export function createApi(db) {
           await tx.query('INSERT INTO login_sessions VALUES (?,?,TIMESTAMPADD(SECOND,?,CURRENT_TIMESTAMP))', [digest(nextToken), rollNo, sessionSeconds])
           return (await tx.query(`${userSql} WHERE a.roll_no=?`, [rollNo])).rows[0]
         })
-        res.setHeader('Set-Cookie', cookie(nextToken, sessionSeconds))
+        res.setHeader('Set-Cookie', cookie(nextToken, sessionSeconds, secureCookies))
         send(200, account)
       }
       if (isGet && path === '/api/session') return send(200, user ?? null)
@@ -83,7 +84,7 @@ export function createApi(db) {
       }
       if (!isGet && path === '/api/logout') {
         if (token) await db.query('DELETE FROM login_sessions WHERE token_hash=?', [digest(token)])
-        res.setHeader('Set-Cookie', cookie('', 0))
+        res.setHeader('Set-Cookie', cookie('', 0, secureCookies))
         return send(200, null)
       }
       if (!user) throw failure(401, 'Sign in to access your workspace.')

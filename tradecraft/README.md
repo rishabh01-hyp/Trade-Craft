@@ -77,11 +77,21 @@ COMMIT;
 
 Use the Register form if the student needs a login. For real teaching feedback, use `CALL submit_review('learner-id', 'completed-booking-id', 5, 'Great session!');` in a transaction, replacing both IDs with values from `bookings`. The rating must be 1–5, and the booking must belong to that learner, be completed, and not already have a review.
 
+## Deploy the full app
+
+Set the service root to `tradecraft/`. Use a Node.js 24+ web service, not a static-only deployment:
+
+- **Build:** `npm ci && npm run build`
+- **Start:** `npm start` (listens on `PORT`, or 4174 if unset)
+- **Environment:** configure `TRADECRAFT_MYSQL_*` using the host's secret settings and provision MySQL 8.0. Do not set database credentials in `VITE_*` variables.
+
+The Node process serves `dist/` and handles `/api/*` on the same origin. Use an HTTPS endpoint and configure any reverse proxy to preserve the public `Host` header; production login cookies use `Secure`. For a deployment smoke test, open `/students` directly and check that `/api/session` returns JSON `null` before login. JSON `null` is a successful anonymous response; HTML from that URL usually means a static SPA rewrite swallowed the API request. The existing Netlify and Vercel configs only build the static frontend; they do not run this Node service or MySQL.
+
 ## Limits
 
 - Confirm and Complete simulate the teacher and session lifecycle; no invitation is sent. Slot checks enforce matching start times, not overlapping durations or real calendars.
 - Seeded profiles show labeled demo scores until there is real feedback for that role. Real teaching reviews take precedence over demo teaching scores; there is no learner-review workflow, so learning scores are demo-only. New registrations start unrated. Demo scores do not create sessions or reviews.
-- Static hosting alone cannot run the database workflow. Deploy the API with same-origin routing for `/api` and a MySQL server. Do not deploy shared classroom accounts, enforce HTTPS with Secure cookies, and add abuse controls and backups before public deployment.
+- For now, use a private/demo deployment. Do not deploy shared classroom accounts; before public deployment, enforce HTTPS and add abuse controls and backups.
 - The older [viva guide](FLOW_OF_CONTROL.md), [implementation decisions](DECISIONS.md) and [PE syllabus mapping](PROJECT_TOPICS.md) describe the original front-end version in places. Use this README and the DBMS report for current data flows.
 
 - `db/003-syllabus-queries.sql`: demo queries (HAVING, joins, set operations, DCL, savepoints). Run manually after the app has created the schema.
