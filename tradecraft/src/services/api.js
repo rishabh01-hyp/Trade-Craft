@@ -1,11 +1,16 @@
 import { dbApi } from './dbApi.js'
 
+/** Case-insensitive substring check used by client-side directory filters. */
 export function matches(needle, haystack) {
   return String(haystack || '')
     .toLowerCase()
     .includes(String(needle || '').toLowerCase())
 }
 
+/**
+ * Filters, sorts, and paginates the student list in memory after loading from the API.
+ * Filtering and sorting run before pagination so totals and page slices stay accurate.
+ */
 export function filterStudents(students, params = {}) {
       let items = [...students]
 
@@ -57,6 +62,7 @@ export function filterStudents(students, params = {}) {
       return { items: paged, total }
 }
 
+/** Directory resource adapter backed by the TradeCraft API. */
 export const api = {
   async get(resource, { params } = {}) {
     if (resource !== 'students') throw new Error('Unknown resource.')
