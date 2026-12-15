@@ -1,11 +1,9 @@
-import { useRef } from 'react'
+import { useRef, useState } from 'react'
 import { useFetchData } from '../hooks/useFetchData'
-import { emptyBookings } from '../services/bookings'
 import { dbApi } from '../services/dbApi'
 import { WorkspaceContext } from './workspaceContext'
 import Loading from './Loading'
 import ErrorState from './ErrorState'
-import { useState } from 'react'
 
 export default function WorkspaceProvider({ user, children }) {
   const { data, loading, error, retry } = useFetchData(() => user ? dbApi('workspace') : null, [user?.id])
@@ -23,8 +21,6 @@ export default function WorkspaceProvider({ user, children }) {
 
   if (user && loading) return <Loading full label="Loading workspace…" />
   if (user && error) return <ErrorState message={error.message} onRetry={retry} />
-  const workspace = updated || data || {
-    bookings: emptyBookings, skills: { teaches: [], learning: [] }, reviewsGiven: [], reviewsReceived: [],
-  }
+  const workspace = updated || data || { skills: { teaches: [], learning: [] } }
   return <WorkspaceContext.Provider value={{ ...workspace, mutate }}>{children}</WorkspaceContext.Provider>
 }

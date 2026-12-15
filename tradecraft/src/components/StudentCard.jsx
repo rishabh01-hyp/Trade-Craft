@@ -1,5 +1,4 @@
 import { Link } from 'react-router-dom'
-import RatingDisplay from './RatingDisplay'
 
 export default function StudentCard({ student }) {
   // Same initials pattern as the profile page keeps avatars consistent
@@ -17,14 +16,9 @@ export default function StudentCard({ student }) {
           <Link to={`/student/${student.id}`} className="student-name">
             {student.name}
           </Link>
-          <RatingDisplay
-            teachingRating={student.teachingRating}
-            learningRating={student.learningRating}
-            isDemoTeachingRating={student.isDemoTeachingRating}
-            isDemoLearningRating={student.isDemoLearningRating}
-          />
+          <p className="student-modes">{student.department}</p>
         </div>
-        <span className="student-sessions">{student.teachingSessions} sessions</span>
+        <span className="student-sessions">{student.teaches.length} teaching skills</span>
       </div>
 
       <div className="tag-list">
@@ -36,7 +30,6 @@ export default function StudentCard({ student }) {
       </div>
 
       <div className="student-row-footer">
-        <p className="student-modes">{student.teachingModes.join(' · ')}</p>
         <Link to={`/student/${student.id}`} className="btn btn-outline btn-sm">
           View profile →
         </Link>

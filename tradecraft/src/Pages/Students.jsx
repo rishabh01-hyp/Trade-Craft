@@ -11,10 +11,8 @@ import Pagination from '../components/Pagination'
 const PAGE_SIZE = 6
 
 const sortOptions = [
-  { value: 'teachingRating_desc', label: 'Highest teaching rating' },
-  { value: 'teachingRating_asc', label: 'Lowest teaching rating' },
-  { value: 'teachingSessions_desc', label: 'Most sessions' },
   { value: 'name_asc', label: 'Name (A–Z)' },
+  { value: 'name_desc', label: 'Name (Z–A)' },
 ]
 
 export default function Students({ campus }) {
@@ -23,7 +21,7 @@ export default function Students({ campus }) {
 
   const [department, setDepartment] = useState('')
   const [campusFilter, setCampusFilter] = useState(campus?.id || '')
-  const [sort, setSort] = useState('teachingRating_desc')
+  const [sort, setSort] = useState('name_asc')
   const [page, setPage] = useState(1)
 
   const [sortKey, order] = sort.split('_')

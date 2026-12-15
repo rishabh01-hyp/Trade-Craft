@@ -22,11 +22,8 @@ import NotFound from './Pages/NotFound'
 
 const Community = lazy(() => import('./Pages/Community'))
 const GitHubProfiles = lazy(() => import('./Pages/GitHubProfiles'))
-const BookingRequest = lazy(() => import('./Pages/BookingRequest'))
 const MySkills = lazy(() => import('./Pages/MySkills'))
-const Bookings = lazy(() => import('./Pages/Bookings'))
 const Register = lazy(() => import('./Pages/Register'))
-const ReviewsPage = lazy(() => import('./Pages/ReviewsPage'))
 
 function RouteContent({ children }) {
   const { pathname } = useLocation()
@@ -67,7 +64,7 @@ function App() {
   return (
     <BrowserRouter>
       <ToastProvider>
-        <WorkspaceProvider key={user?.rollNo || 'guest'} user={user}>
+        <WorkspaceProvider key={user?.id || 'guest'} user={user}>
         <AppLayout
           campus={campus}
           onCampusChange={setCampusId}
@@ -86,8 +83,6 @@ function App() {
             <Route path="/categories/:categoryId" element={<CategoryDetail />} />
             <Route path="/skill/:skillName" element={<SkillPage campus={campus} />} />
             <Route path="/student/:studentId" element={<StudentProfile />} />
-            <Route path="/book/:studentId" element={<ProtectedRoute user={user}><BookingRequest /></ProtectedRoute>} />
-            <Route path="/reviews" element={<ProtectedRoute user={user}><ReviewsPage /></ProtectedRoute>} />
             <Route path="/login" element={<Login onLogin={setUser} />} />
             <Route path="/register" element={<Register onLogin={setUser} />} />
             <Route
@@ -95,14 +90,6 @@ function App() {
               element={
                 <ProtectedRoute user={user}>
                   <MySkills />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="/bookings"
-              element={
-                <ProtectedRoute user={user}>
-                  <Bookings />
                 </ProtectedRoute>
               }
             />

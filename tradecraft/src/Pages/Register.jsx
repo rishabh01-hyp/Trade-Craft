@@ -25,7 +25,7 @@ const initialErrors = Object.fromEntries(Object.keys(initialValues).map((key) =>
 const validators = {
   fullName(value) {
     if (!value.trim()) return 'Full name is required.'
-    if (value.trim().length < 3) return 'Name must be at least 3 characters.'
+    if (value.trim().length < 3 || value.trim().length > 100) return 'Use 3 to 100 characters.'
     if (!/^[\p{L}\s.'-]+$/u.test(value.trim())) return 'Use letters, spaces, apostrophes or hyphens.'
     return ''
   },
@@ -51,6 +51,7 @@ const validators = {
     return ''
   },
   bio(value) {
+    if (value.trim().length > 1000) return 'Use no more than 1,000 characters.'
     if (value.trim().length > 0 && value.trim().length < 20) {
       return 'Bio should be at least 20 characters or left empty.'
     }
@@ -64,7 +65,7 @@ const validators = {
     if (skills.length === 0) return 'Add at least one skill you can teach.'
     if (new Set(skills.map((skill) => skill.toLowerCase())).size !== skills.length) return 'Remove duplicate skills.'
     if (skills.length > 5) return 'You can add up to 5 skills.'
-    if (skills.some((skill) => skill.length < 2)) return 'Each skill must be at least 2 characters.'
+    if (skills.some((skill) => skill.length < 2 || skill.length > 60)) return 'Each skill must be 2 to 60 characters.'
     return ''
   },
 }
@@ -142,6 +143,10 @@ export default function Register({ onLogin }) {
     setBusy(true)
     try {
       const account = await dbApi('register', profile)
+      if (!account) {
+        navigate('/login', { replace: true, state: { from: location.state?.from, confirmationPending: true } })
+        return
+      }
       onLogin(account)
       toast.success(`Welcome to TradeCraft, ${account.name}!`)
       navigate(location.state?.from || '/my-skills', { replace: true })
@@ -159,7 +164,7 @@ export default function Register({ onLogin }) {
 
         <h1 className="login-title">Create an account</h1>
         <p className="login-subtitle">
-          Create a profile to teach skills and book sessions.
+          Create a profile and share your teaching and learning skills. Your name, campus, department, bio, and skill lists appear in the public directory. Your email and roll number do not.
         </p>
 
         <TextField

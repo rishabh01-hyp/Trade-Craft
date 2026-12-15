@@ -4,7 +4,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useToast } from '../components/toastContext'
 
 export default function Login({ onLogin }) {
-  const [rollNo, setRollNo] = useState('')
+  const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
   const navigate = useNavigate()
@@ -13,7 +13,7 @@ export default function Login({ onLogin }) {
 
   function finishLogin(account) {
     onLogin(account)
-    navigate(location.state?.from || '/', { replace: true })
+    navigate(location.state?.from || '/my-skills', { replace: true })
   }
   const toast = useToast()
 
@@ -21,7 +21,7 @@ export default function Login({ onLogin }) {
     event.preventDefault()
     setBusy(true)
     try {
-      const account = await dbApi('login', { rollNo, password })
+      const account = await dbApi('login', { email, password })
       setError('')
       finishLogin(account)
       toast.success(`Welcome back, ${account.name}!`)
@@ -39,21 +39,21 @@ export default function Login({ onLogin }) {
         </div>
 
         <h1 className="login-title">Log in</h1>
-        <p className="login-subtitle">Sign in with your roll number and password.</p>
+        <p className="login-subtitle">Sign in with your email and password.</p>
+        {location.state?.confirmationPending && <p role="status">Check your email to confirm your account before signing in.</p>}
 
         <div className="form-group">
-          <label className="form-label" htmlFor="rollNo">
-            Roll Number
+          <label className="form-label" htmlFor="email">
+            Email
           </label>
           <input
-            id="rollNo"
-            type="text"
+            id="email"
+            type="email"
             className="form-input"
-            value={rollNo}
-            onChange={(event) => setRollNo(event.target.value)}
-            placeholder="Enter your roll number"
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+            placeholder="Enter your email"
             autoComplete="username"
-            inputMode="numeric"
             required
           />
         </div>

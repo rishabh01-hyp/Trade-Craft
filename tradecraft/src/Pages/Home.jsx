@@ -31,7 +31,7 @@ export default function Home({ campus, user }) {
             Teach what you know.
           </h1>
           {/* Greeting shown only when a student is logged in */}
-          {user && <p className="hero-user">Signed in as roll no {user.rollNo}</p>}
+          {user && <p className="hero-user">Signed in as {user.name}</p>}
           <p className="hero-tagline">
             Find a student on your campus who can teach you almost anything.
           </p>
@@ -45,10 +45,6 @@ export default function Home({ campus, user }) {
             <div className="hero-stat">
               <span className="hero-stat-num">2</span>
               <span>Campuses</span>
-            </div>
-            <div className="hero-stat">
-              <span className="hero-stat-num">4.7</span>
-              <span>Avg. rating</span>
             </div>
           </div>
         </div>
@@ -74,7 +70,7 @@ export default function Home({ campus, user }) {
         </Link>
         <Link to="/register" className="quick-link">
           <span className="quick-link-title">Join TradeCraft</span>
-          <span className="quick-link-sub">Create your demo learning profile</span>
+          <span className="quick-link-sub">Create a profile and save your skills</span>
         </Link>
       </section>
 
