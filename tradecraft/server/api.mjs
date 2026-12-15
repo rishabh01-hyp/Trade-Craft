@@ -2,6 +2,7 @@ import { createServer } from 'node:http'
 import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import { checkPassword, directorySql, formatStudent, hashPassword, workspace } from './database.mjs'
 
+// Hash session tokens with SHA-256 before storing or querying in MySQL.
 const digest = (token) => createHash('sha256').update(token).digest('hex')
 const cookie = (value, maxAge) => `tc_session=${value}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${maxAge}`
 const sessionSeconds = 86_400 * 7
@@ -13,6 +14,11 @@ const failure = (status, message) => Object.assign(new Error(message), { status 
 function requireInput(condition) {
   if (!condition) throw failure(400, 'Invalid request fields.')
 }
+/**
+ * Reads and parses a JSON object request body up to 16 KiB.
+ * @param {import('node:http').IncomingMessage} req
+ * @returns {Promise<Record<string, unknown>>}
+ */
 async function readJson(req) {
   if (req.headers['content-type']?.split(';')[0] !== 'application/json') throw failure(415, 'Expected JSON.')
   let data = ''
@@ -26,6 +32,11 @@ async function readJson(req) {
     return body
   } catch { throw failure(400, 'Expected a JSON object.') }
 }
+/**
+ * Creates the HTTP request handler for the TradeCraft MySQL-backed API.
+ * @param {{ query: Function, transaction: Function }} db
+ * @returns {import('node:http').Server}
+ */
 export function createApi(db) {
   return createServer(async (req, res) => {
     const send = (status, result) => {
@@ -36,6 +47,7 @@ export function createApi(db) {
       const path = new URL(req.url, 'http://localhost').pathname
       const isGet = req.method === 'GET'
       if (!isGet && req.method !== 'POST') throw failure(405, 'Method not allowed.')
+      // Reject cross-origin state-changing requests based on Fetch Metadata / Origin headers.
       if (!isGet && (req.headers['sec-fetch-site'] === 'cross-site' ||
           (req.headers.origin && new URL(req.headers.origin).host !== req.headers.host))) {
         throw failure(403, 'Cross-origin requests are not allowed.')
@@ -106,6 +118,7 @@ export function createApi(db) {
       } else throw failure(404, 'Not found.')
       send(200, await workspace(db, user.id))
     } catch (error) {
+      // Map application and MySQL error codes to appropriate HTTP status responses.
       if (error.status) return send(error.status, error.message)
       if (error.sqlState === '45001') return send(404, error.message)
       if (error.errno === 1062) return send(409, error.message)
