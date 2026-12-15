@@ -1,5 +1,9 @@
 import { useEffect, useState, useCallback } from 'react'
 
+/**
+ * Declarative async data-fetching hook with automatic abort on unmount/dependency change
+ * and an imperative `retry` callback.
+ */
 export function useFetchData(load, deps) {
   const [attempt, setAttempt] = useState(0)
   const requestKey = JSON.stringify([deps, attempt])

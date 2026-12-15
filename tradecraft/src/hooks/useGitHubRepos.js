@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { fetchGitHubRepos } from '../services/github'
 
 // Mount a fresh instance for each profile. Keep successful pages when later requests fail.
+/** Paginated GitHub repository loader that deduplicates results across pages by repo ID. */
 export function useGitHubRepos(login) {
   const [page, setPage] = useState(1)
   const [attempt, setAttempt] = useState(0)
