@@ -11,7 +11,7 @@ CREATE DATABASE tradecraft CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_as_cs;
 CREATE USER 'tradecraft'@'127.0.0.1' IDENTIFIED BY 'replace_with_your_password';
 GRANT ALL PRIVILEGES ON tradecraft.* TO 'tradecraft'@'127.0.0.1';
 ```
-
+  
 The account needs schema creation privileges for the first run to install tables, routines and triggers. If the local server enables binary logging and rejects trigger/function creation (error 1419), have your administrator run the initial migration or enable `log_bin_trust_function_creators` on the **local development server**. Do not use a root account for the running app.
 
 Copy `.env.example` to `.env` in `tradecraft/` and set `TRADECRAFT_MYSQL_PASSWORD` to the password you chose. Set the other connection fields if your setup differs. Keep the schema collation shown above. Remote connections require trusted MySQL TLS; local development uses loopback.
