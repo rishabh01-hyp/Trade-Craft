@@ -2,6 +2,7 @@ import { demoStudents } from '../data/mockData.js'
 import { getSupabase } from './supabase.js'
 
 const directoryFields = 'id,name,campus,department,bio,student_skills(kind,skills(name))'
+const demoFields = 'id,name,campus,department,bio,teaches,learning'
 const uuid = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i
 
 function checked({ data, error }) {
@@ -18,6 +19,18 @@ export function groupSkills(rows) {
 
 function asStudent({ student_skills: links, ...profile }) {
   return { ...profile, ...groupSkills(links) }
+}
+
+async function readDemoStudents(client, id) {
+  const fallback = () => id ? demoStudents.find((student) => student.id === id) ?? null : [...demoStudents]
+  if (!client) return fallback()
+  const query = client.from('demo_students').select(demoFields)
+  const result = await (id ? query.eq('id', id).maybeSingle() : query.order('id'))
+  // Keep the fixtures visible on deployments that have not applied migration 003 yet.
+  if (['42P01', 'PGRST205'].includes(result.error?.code)) return fallback()
+  const data = checked(result)
+  const asDemo = (student) => ({ ...student, isDemo: true })
+  return id ? (data ? asDemo(data) : null) : data.map(asDemo)
 }
 
 async function currentUser() {
@@ -65,7 +78,7 @@ export async function dbApi(path, body) {
       return data.session ? publicAccount(data.user) : null
     }
     case 'students': {
-      const students = [...demoStudents]
+      const students = await readDemoStudents(client)
       if (!client) return students
       const size = 250
       for (let start = 0; ; start += size) {
@@ -85,8 +98,7 @@ export async function dbApi(path, body) {
 }
 
 export async function fetchStudent(id) {
-  const demoStudent = demoStudents.find((student) => student.id === id)
-  if (demoStudent) return demoStudent
+  if (id?.startsWith('demo-')) return readDemoStudents(getSupabase({ optional: true }), id)
   if (!uuid.test(id)) return null
   const row = checked(await getSupabase().from('profiles').select(directoryFields).eq('id', id).maybeSingle())
   return row ? asStudent(row) : null

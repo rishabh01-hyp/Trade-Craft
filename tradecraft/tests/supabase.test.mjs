@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises'
 import test from 'node:test'
 import { PGlite } from '@electric-sql/pglite'
 import { groupSkills } from '../src/services/dbApi.js'
+import { demoStudents } from '../src/data/mockData.js'
 import { averageRating, fetchReviews } from '../src/services/reviews.js'
 
 const anna = '00000000-0000-4000-8000-000000000001'
@@ -34,6 +35,9 @@ test('PostgreSQL migrations protect private fields and enforce skill and review 
       $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;`)
   await db.exec(await readFile(new URL('../supabase/migrations/001_tradecraft.sql', import.meta.url), 'utf8'))
   await db.exec(await readFile(new URL('../supabase/migrations/002_reviews.sql', import.meta.url), 'utf8'))
+  await db.exec(await readFile(new URL('../supabase/migrations/003_demo_students.sql', import.meta.url), 'utf8'))
+  assert.deepEqual((await db.query('select id from auth.users')).rows, [])
+  assert.deepEqual((await db.query('select id from public.profiles')).rows, [])
   await db.exec('grant usage on schema auth to authenticated')
   await db.query('insert into auth.users values ($1, $2::jsonb, null), ($3, $4::jsonb, now())',
     [anna, profile('Anna Test', '1234567890'), ben, profile('Ben Test', '0987654321')])
@@ -41,6 +45,10 @@ test('PostgreSQL migrations protect private fields and enforce skill and review 
   await assert.rejects(db.query("insert into auth.users values (gen_random_uuid(), '{}'::jsonb, null)"), /Choose one to five/)
 
   await db.exec('set role anon')
+  const { rows: seededDemos } = await db.query('select * from public.demo_students order by id')
+  assert.deepEqual(seededDemos.map((student) => ({ ...student, isDemo: true })),
+    [...demoStudents].sort((a, b) => a.id.localeCompare(b.id)))
+  await assert.rejects(db.query('delete from public.demo_students'), /permission denied/)
   assert.deepEqual((await db.query('select name from public.profiles order by name')).rows, [{ name: 'Ben Test' }])
   assert.deepEqual((await db.query('select student_id from public.student_skills')).rows, [{ student_id: ben }])
   await assert.rejects(db.query('select roll_no from public.profiles'), /permission denied/)
@@ -50,6 +58,7 @@ test('PostgreSQL migrations protect private fields and enforce skill and review 
   await db.query('update auth.users set email_confirmed_at = now() where id = $1', [anna])
   await db.exec('set role authenticated')
   await db.query("select set_config('request.jwt.claim.sub', $1, false)", [anna])
+  await assert.rejects(db.query("update public.demo_students set name = 'Changed'"), /permission denied/)
   await db.query("select public.tradecraft_save_skill('Python', 'learning', true)")
   await db.query("select public.tradecraft_save_skill('python', 'learning', true)")
   assert.deepEqual((await db.query("select student_id, kind from public.student_skills where skill_id = 'python'")).rows,

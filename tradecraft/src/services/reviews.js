@@ -15,6 +15,8 @@ export async function fetchReviews(studentId, { includeGiven = false } = {}) {
     return [{ id: studentId, recipient_id: studentId, reviewer: { name: reviewer }, rating, comment }]
   }
 
+  if (studentId.startsWith('demo-')) return []
+
   const client = getSupabase()
   const reviews = []
   const pageSize = 100
