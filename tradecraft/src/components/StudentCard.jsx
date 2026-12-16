@@ -16,7 +16,7 @@ export default function StudentCard({ student }) {
           <Link to={`/student/${student.id}`} className="student-name">
             {student.name}
           </Link>
-          <p className="student-modes">{student.department}</p>
+          <p className="student-modes">{student.department}{student.isDemo && ' · Demo profile'}</p>
         </div>
         <span className="student-sessions">{student.teaches.length} teaching skills</span>
       </div>

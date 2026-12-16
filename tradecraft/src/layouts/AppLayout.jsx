@@ -78,6 +78,7 @@ const navGroups = [
     label: 'Workspace',
     links: [
       { to: '/my-skills', label: 'My Skills', icon: icons.sparkles },
+      { to: '/reviews', label: 'Reviews & Ratings', icon: icons.sparkles },
     ],
   },
 ]

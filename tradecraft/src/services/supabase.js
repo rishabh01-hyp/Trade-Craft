@@ -7,7 +7,7 @@ export function configureSupabase(url, key) {
   catch (error) { console.error('Invalid Supabase configuration', error) }
 }
 
-export function getSupabase() {
-  if (!client) throw new Error('Supabase is not configured. Set the project URL and publishable key before building.')
+export function getSupabase({ optional = false } = {}) {
+  if (!client && !optional) throw new Error('Supabase is not configured. Set the project URL and publishable key before building.')
   return client
 }

@@ -23,6 +23,7 @@ import NotFound from './Pages/NotFound'
 const Community = lazy(() => import('./Pages/Community'))
 const GitHubProfiles = lazy(() => import('./Pages/GitHubProfiles'))
 const MySkills = lazy(() => import('./Pages/MySkills'))
+const ReviewsPage = lazy(() => import('./Pages/ReviewsPage'))
 const Register = lazy(() => import('./Pages/Register'))
 
 function RouteContent({ children }) {
@@ -82,7 +83,7 @@ function App() {
             <Route path="/categories" element={<Categories />} />
             <Route path="/categories/:categoryId" element={<CategoryDetail />} />
             <Route path="/skill/:skillName" element={<SkillPage campus={campus} />} />
-            <Route path="/student/:studentId" element={<StudentProfile />} />
+            <Route path="/student/:studentId" element={<StudentProfile user={user} />} />
             <Route path="/login" element={<Login onLogin={setUser} />} />
             <Route path="/register" element={<Register onLogin={setUser} />} />
             <Route
@@ -92,6 +93,10 @@ function App() {
                   <MySkills />
                 </ProtectedRoute>
               }
+            />
+            <Route
+              path="/reviews"
+              element={<ProtectedRoute user={user}><ReviewsPage user={user} /></ProtectedRoute>}
             />
             <Route path="*" element={<NotFound />} />
           </Routes>

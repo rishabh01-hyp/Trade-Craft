@@ -159,6 +159,22 @@ export const students = [
     availability: ['Mon 6-8 PM', 'Fri 5-7 PM'],
   },
   {
+    id: 'shirshak',
+    name: 'Shirshak',
+    campus: 'Punjab',
+    department: 'Computer Science',
+    year: '2nd Year',
+    bio: 'Enjoys building small Python tools and practicing interview problems with classmates.',
+    teachingRating: 4.6,
+    learningRating: 4.7,
+    teaches: ['Python', 'Data Structures & Algorithms'],
+    learning: ['Node.js', 'UI/UX'],
+    teachingSessions: 8,
+    learningSessions: 6,
+    teachingModes: ['Google Meet', 'In person'],
+    availability: ['Tue 4-6 PM', 'Sat 11 AM-1 PM'],
+  },
+  {
     id: 'rohan',
     name: 'Rohan Sharma',
     campus: 'Punjab',
@@ -418,6 +434,16 @@ export function getCategoryById(id) {
 export function getStudentById(id) {
   return students.find((student) => student.id === id)
 }
+
+export const demoStudents = [
+  ['rishabh', 'Rishabh'],
+  ['nishant', 'Nishant'],
+  ['aditya', 'Aditya'],
+  ['shirshak', 'Shirshak'],
+].map(([id, name]) => {
+  const { campus, department, bio, teaches, learning } = getStudentById(id)
+  return { id: `demo-${id}`, name, campus, department, bio, teaches, learning, isDemo: true }
+})
 
 export function getSkillByName(name) {
   return skills.find((skill) => skill.name.toLowerCase() === name.toLowerCase())

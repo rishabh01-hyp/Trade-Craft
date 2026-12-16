@@ -1,3 +1,4 @@
+import { demoStudents } from '../data/mockData.js'
 import { getSupabase } from './supabase.js'
 
 const directoryFields = 'id,name,campus,department,bio,student_skills(kind,skills(name))'
@@ -37,7 +38,7 @@ async function workspace(client) {
 }
 
 export async function dbApi(path, body) {
-  const client = getSupabase()
+  const client = getSupabase({ optional: path === 'students' })
   switch (path) {
     case 'session': return publicAccount(await currentUser())
     case 'login': {
@@ -64,7 +65,8 @@ export async function dbApi(path, body) {
       return data.session ? publicAccount(data.user) : null
     }
     case 'students': {
-      const students = []
+      const students = [...demoStudents]
+      if (!client) return students
       const size = 250
       for (let start = 0; ; start += size) {
         const rows = checked(await client.from('profiles').select(directoryFields).order('id').range(start, start + size - 1))
@@ -83,6 +85,8 @@ export async function dbApi(path, body) {
 }
 
 export async function fetchStudent(id) {
+  const demoStudent = demoStudents.find((student) => student.id === id)
+  if (demoStudent) return demoStudent
   if (!uuid.test(id)) return null
   const row = checked(await getSupabase().from('profiles').select(directoryFields).eq('id', id).maybeSingle())
   return row ? asStudent(row) : null

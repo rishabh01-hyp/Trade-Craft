@@ -2,7 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { emptyBookings, moveBooking, validateSession } from '../src/services/bookings.js'
 import { readStored, writeStored } from '../src/services/storage.js'
-import { filterStudents } from '../src/services/api.js'
+import { api, filterStudents } from '../src/services/api.js'
+import { fetchStudent } from '../src/services/dbApi.js'
 import { students } from '../src/data/mockData.js'
 
 test('booking lifecycle keeps a session in exactly one group without mutating previous state', () => {
@@ -46,6 +47,19 @@ test('storage falls back on broken JSON or wrong shape and reports blocked write
   assert.equal(readStored('user', null), null)
   assert.equal(writeStored('bookings', emptyBookings), false)
   delete globalThis.localStorage
+})
+
+test('demo students are searchable and have public profiles without Supabase', async () => {
+  const { items } = await api.get('students', { params: { campus: 'Punjab', sort: 'name' } })
+  assert.deepEqual(items.map(({ name }) => name), ['Aditya', 'Nishant', 'Rishabh', 'Shirshak'])
+  for (const student of items) {
+    assert.equal(student.isDemo, true)
+    assert.ok(student.teaches.length && student.learning.length)
+    assert.deepEqual(await fetchStudent(student.id), student)
+  }
+  const result = await api.get('students', { params: { q: 'shirshak' } })
+  assert.equal(result.total, 1)
+  assert.equal(await fetchStudent('demo-unknown'), null)
 })
 
 test('student directory filters before pagination and keeps rating order', () => {

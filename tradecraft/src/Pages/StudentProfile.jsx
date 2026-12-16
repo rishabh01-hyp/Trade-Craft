@@ -1,11 +1,12 @@
 import ErrorState from '../components/ErrorState'
 import { Link, useParams } from 'react-router-dom'
 import Loading from '../components/Loading'
+import ProfileReviews from '../components/ProfileReviews'
 import { useFetchData } from '../hooks/useFetchData'
 import { getCampusById } from '../data/mockData'
 import { fetchStudent } from '../services/dbApi'
 
-export default function StudentProfile() {
+export default function StudentProfile({ user }) {
   const { studentId } = useParams()
   const { data: student, loading, error, retry } = useFetchData(() => fetchStudent(studentId), [studentId])
 
@@ -29,7 +30,7 @@ export default function StudentProfile() {
           <div className="profile-avatar">{initials}</div>
           <div>
             <h1>{student.name}</h1>
-            <p className="profile-details">{student.department} · {campus.name}</p>
+            <p className="profile-details">{student.department} · {campus.name}{student.isDemo && ' · Demo profile'}</p>
           </div>
         </div>
         <p className="profile-bio">{student.bio}</p>
@@ -50,6 +51,7 @@ export default function StudentProfile() {
           {!student.learning.length && <p>No learning skills yet.</p>}
         </div>
       </div>
+      <ProfileReviews key={student.id} student={student} user={user} />
     </div>
   )
 }
